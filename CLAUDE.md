@@ -1,0 +1,30 @@
+# Project: M365 Account Compromise & BEC Investigation Lab
+
+A solo portfolio project. One Microsoft 365 E5 trial tenant. The owner simulates an
+account compromise and BEC (phishing, unusual sign-in, malicious OAuth consent, inbox
+forwarding rule, internal spread), investigates it in the Defender portal from the
+alert only, contains and hardens, and writes a post-incident report. The focus is
+investigation and reporting, not building.
+The owner reads every change as a diff in VS Code and commits it himself.
+
+Status: planning. Nothing is built yet.
+
+## Hard rules (do not break, even if asked in passing)
+
+1. **Never commit, push, stage, reset, clean or rebase.** Edit files only. (Enforced by `.claude/settings.json` deny rules.)
+2. **No tenant changes.** Do not sign in to the tenant, and do not run any command (`az`, Microsoft Graph, Exchange Online PowerShell) that creates, updates or deletes anything. Simulation and remediation commands go into scripts or notes; the owner runs them.
+3. **No secrets.** Do not read or write `.env`, keys, tokens or `*.parameters.local.json`. Never put a tenant ID, real domain, real mailbox address, password or real IP in a file.
+4. **Never invent results.** Alerts, timestamps, query output and screenshots come from real runs. Until then use `[placeholders]`. No synthetic logs.
+5. **Lab tenant only.** Nothing in this project touches a real organisation, a real account or a real recipient.
+
+## Keep it simple
+
+- Scope is the five-step incident in the README. No endpoint work (that is project-Endpoint-IR-Lab), no SOAR.
+- No options or files "for later". If a value is not set by the owner, leave a `[placeholder]`.
+
+## Writing
+
+- Repo files are in English, short and plain. The owner writes to you in Chinese; reply in Chinese.
+- In KQL, comment which tables and fields the query uses.
+- Defang IPs, URLs and email addresses in reports and notes (`203[.]0[.]113[.]10`, `hxxp://`, `user[@]example[.]com`).
+- Record notable design changes in the README's Design notes.
