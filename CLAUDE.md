@@ -1,8 +1,9 @@
 # Project: M365 Account Compromise & BEC Investigation Lab
 
 A solo portfolio project. One Microsoft 365 E5 trial tenant. The owner simulates an
-account compromise and BEC (phishing, unusual sign-in, malicious OAuth consent, inbox
-forwarding rule, internal spread), investigates it in the Defender portal from the
+account compromise and BEC (phishing, unusual sign-in, OAuth consent grant for
+persistence, inbox forwarding rule, payment fraud and internal phishing from a
+finance user's mailbox), investigates it in the Defender portal from the
 alert only, contains and hardens, and writes a post-incident report. The focus is
 investigation and reporting, not building.
 The owner reads every change as a diff in VS Code and commits it himself.
@@ -20,6 +21,9 @@ Status: planning. Nothing is built yet.
 ## Keep it simple
 
 - Scope is the five-step incident in the README. No endpoint work (that is project-Endpoint-IR-Lab), no SOAR.
+- Step 3 (OAuth consent) is persistence made from the compromised session, not a second initial access. Do not add a consent-phishing email.
+- The victim is a standard finance account, not an admin. Admin compromise is covered only by the privilege check (P5) and the report's comparison section; a full admin run is wave 2. The "supplier" in step 5 is a lab mailbox.
+- The attachment in step 1 is the EICAR test file only, never a real malware sample, and the investigation of it stays on the email side.
 - No options or files "for later". If a value is not set by the owner, leave a `[placeholder]`.
 
 ## Writing
