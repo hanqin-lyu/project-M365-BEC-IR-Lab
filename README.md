@@ -109,6 +109,38 @@ report covers each, with who did what and when.
 | Account | After containment the account is back to a known-good state: no unknown sessions, app grants, inbox rules or MFA methods. A re-test shows each attacker foothold is rejected (P1). | Re-test results: [placeholder] |
 | People | The impersonated supplier and every colleague who received the phishing are told what happened and what to ignore or check. | List of who was told and when: [placeholder] |
 
+## Phases
+
+The E5 trial runs for a limited time ([placeholder — trial length and end date]), so
+everything that does not need the tenant is done before it starts. I am both the
+attacker and the investigator: the attack run sheet, with its timestamps, is set aside
+after phase 2 and not opened until the investigation in phase 3 is written.
+
+| Phase | Work | Done when |
+|-------|------|-----------|
+| 0. Prepare (no tenant) | Attack run sheet for steps 1–5; investigation checklist per problem (P1–P5); first KQL drafts with tables and fields commented; report and recovery templates; list of lab users and mailboxes. Decide whether Graph activity logs are collected (see Decisions to settle). | Every step has a planned evidence source, and the run sheet can be followed without the tenant in front of me |
+| 1. Tenant baseline | Start the trial. Create the lab users: the finance user and two colleagues. Record the default settings that change the story: user consent, external forwarding, anti-malware and Safe Attachments, audit including `MailItemsAccessed`. Send test traffic and check the tables and field names the KQL drafts rely on. | Defaults recorded with screenshots; field names confirmed or the drafts corrected; checks noted in Design notes |
+| 2. Run the attack | Follow the run sheet in one sitting: the campaign (link and EICAR attachment), sign-in from a second network, consent grant, inbox rule, fraud and phishing emails. Colleagues report what they received. | All five steps ran; the run sheet is set aside |
+| 3. Investigate | Start from the first alert or user report in the Defender portal. Scope the campaign, build the timeline, and answer P2, P3 and P5 with evidence. | Walkthrough written with evidence for each step, wrong turns included; time to detect recorded |
+| 4. Contain and recover | Ordered containment, then the re-test (P1). Restore hidden mail, write the funds procedure and the notification record. | Re-test shows every attacker foothold rejected; recovery record complete |
+| 5. Harden and train | Restrict user consent and turn on admin consent requests; block automatic external forwarding; tighten Conditional Access for sign-in; one Attack simulation training run copying the real lures. Re-run the relevant attack steps against the hardened tenant. | Each hardening change has a before and after result; simulation results recorded |
+| 6. Report and publish | Post-incident report with the MITRE mapping, metrics and the admin comparison. Fill in Results; update the site page. | Report in the repo; README and site match the real run |
+
+Wave 2, only if phase 6 is done and the trial still has time: the same story against an
+admin account.
+
+### Decisions to settle
+
+- **Graph activity logs.** Collecting `MicrosoftGraphActivityLogs` needs a Log Analytics
+  workspace, which needs an Azure subscription linked to the trial tenant. The trial does
+  not come with one. Either add a pay-as-you-go subscription (cost: [placeholder]) or
+  investigate in the Defender portal only and drop the table. Decide in phase 0.
+- **The external mailbox.** Step 4 forwards mail outside the organisation and step 5
+  writes to a "supplier". Both need a mailbox outside the tenant that I own:
+  [placeholder — which one]. No real third party receives anything.
+- **The second network for step 2.** [placeholder — how the unusual sign-in is made,
+  for example a VPN exit in another country].
+
 ## Results
 
 [placeholder — filled in from real runs]
