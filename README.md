@@ -69,11 +69,40 @@ The investigation also runs a privilege check (P5): did the attacker gain or use
 rights? In this story the expected answer is no, but the answer has to come from the
 logs, not from the simulation notes.
 
+## Noise and wrong turns
+
+A real investigation starts without knowing the story and takes wrong turns. I know the
+story, so the lab adds real uncertainty instead of acting out mistakes:
+
+- **Benign noise.** Around the attack, the other lab accounts do normal things that look
+  suspicious. Each one has to be checked and ruled out with evidence.
+
+  | Noise | Looks like | Ruled out by |
+  |-------|------------|--------------|
+  | A colleague signs in through a VPN in another country (travel) | A second compromised account | MFA satisfied, known device, nothing suspicious after the sign-in |
+  | A colleague creates a normal inbox rule (newsletters to a folder) | A second malicious rule | Created from that user's own session; no external forwarding |
+  | A colleague consents to a low-permission app | A second persistence app | Only `User.Read`; no mailbox reads by that app |
+  | The "supplier" sends normal invoice emails before the attack | Every supplier email is fraud | Only one message asks to change bank details, and it came from the attacker's session |
+  | A user reports a clean email | Another phishing wave | Clean verdict; closed as a false report |
+
+- **I do not know the details.** A randomiser script, which I run, picks the time of
+  each attack step inside a window and which noise items happen and when. It writes the
+  result to a file that stays sealed until the walkthrough is written. I know the
+  outline of the story, not the timing or which noise is in it.
+- **A hypothesis log.** Every step of the investigation is logged: the hypothesis, the
+  query, the result, the conclusion (confirmed or ruled out) and the time spent. The
+  ruled-out hypotheses are the wrong turns, each with its evidence. Measured: hypotheses
+  tested, how many were ruled out, and the time spent on dead ends.
+
+The report's method section says the noise was planted on purpose and that its timing
+and content were unknown during the investigation.
+
 ## Deliverables
 
 - An automation review (P6): AIR's findings and proposed actions, my decision on each,
   and what it missed
-- An investigation walkthrough of the gaps automation left, including the wrong turns
+- An investigation walkthrough of the gaps automation left, with the hypothesis log
+  (wrong turns included)
 - A record of the containment and hardening actions taken
 - A post-incident report for the client, with a section on how the attack, the response
   and the hardening would differ if the account had been an admin
@@ -119,15 +148,16 @@ report covers each, with who did what and when.
 
 The E5 trial runs for about a month (25 licences), so
 everything that does not need the tenant is done before it starts. I am both the
-attacker and the investigator: the attack run sheet, with its timestamps, is set aside
-after phase 2 and not opened until the investigation in phase 3 is written.
+attacker and the investigator: the randomiser's output, with the real timing and the
+noise picked, stays sealed after phase 2 and is not opened until the investigation in
+phase 3 is written.
 
 | Phase | Work | Done when |
 |-------|------|-----------|
-| 0. Prepare (no tenant) | Attack run sheet for steps 1–5, including what to do if automatic attack disruption disables the account partway (stop, record it as a result, and decide whether to re-run the later steps); investigation checklist per problem (P1–P6); first KQL drafts with tables and fields commented; report and recovery templates; list of lab users and mailboxes; the Outlook.com mailbox and VPN ready. | Every step has a planned evidence source, and the run sheet can be followed without the tenant in front of me |
+| 0. Prepare (no tenant) | Attack run sheet for steps 1–5, including what to do if automatic attack disruption disables the account partway (stop, record it as a result, and decide whether to re-run the later steps); investigation checklist per problem (P1–P6); first KQL drafts with tables and fields commented; report and recovery templates; the noise list and the randomiser script; hypothesis log template; list of lab users and mailboxes; the Outlook.com mailbox and VPN ready. | Every step has a planned evidence source, and the run sheet can be followed without the tenant in front of me |
 | 1. Tenant baseline | Start the trial. Create the lab users: the finance user and two colleagues. Record the default settings that change the story: user consent, external forwarding, anti-malware and Safe Attachments, audit including `MailItemsAccessed`, AIR's automation level (which actions need approval) and whether automatic attack disruption is on. Send test traffic and check the tables and field names the KQL drafts rely on. | Defaults recorded with screenshots; field names confirmed or the drafts corrected; checks noted in Design notes |
-| 2. Run the attack | Follow the run sheet in one sitting: the campaign (link and EICAR attachment), sign-in from a second network, consent grant, inbox rule, fraud and phishing emails. Colleagues report what they received. | All five steps ran; the run sheet is set aside |
-| 3. Review automation, then investigate the gaps | Start from the first alert or user report and the AIR investigation it started. Check each AIR finding against the evidence and approve or reject each pending action, with the reason. Then investigate only what AIR did not cover: the OAuth grant, what was read (P3), the privilege check (P5), and anything it missed. Build the timeline. | Automation review and walkthrough written; time to detect, AIR time and analyst time recorded |
+| 2. Run the attack | Run the randomiser, then follow its schedule: the campaign (link and EICAR attachment), sign-in from a second network, consent grant, inbox rule, fraud and phishing emails, with the noise items mixed in. Colleagues report what they received. | All five steps and the chosen noise ran; the randomiser output is sealed |
+| 3. Review automation, then investigate the gaps | Start from the first alert or user report and the AIR investigation it started. Check each AIR finding against the evidence and approve or reject each pending action, with the reason. Then investigate only what AIR did not cover: the OAuth grant, what was read (P3), the privilege check (P5), and anything it missed. Check and rule out each noise item met on the way. Log every hypothesis. Build the timeline. | Automation review, hypothesis log and walkthrough written; time to detect, AIR time, analyst time and time on dead ends recorded; then the sealed output is opened and compared |
 | 4. Contain and recover | The remaining containment in order, beyond what AIR did, then the re-test (P1). Restore hidden mail, write the funds procedure and the notification record. | Re-test shows every attacker foothold rejected; recovery record complete |
 | 5. Harden and train | Restrict user consent and turn on admin consent requests; block automatic external forwarding; tighten Conditional Access for sign-in; one Attack simulation training run copying the real lures. Re-run the relevant attack steps against the hardened tenant. | Each hardening change has a before and after result; simulation results recorded |
 | 6. Report and publish | Post-incident report with the MITRE mapping, metrics and the admin comparison. Add a Results section with the real numbers; update the site page. | Report in the repo; README and site match the real run |
@@ -147,6 +177,10 @@ The plan is a starting point; any of these can change once the lab is running.
 
 ## Design notes
 
+- Real uncertainty, not acted-out mistakes. Writing wrong turns into a story I already
+  know would read as staged. Benign noise and a sealed randomiser make the dead ends real,
+  and the hypothesis log shows each one with its evidence. Telling noise from attack is
+  most of a SOC analyst's day, so the noise is part of the skill being shown, not filler.
 - Split out of the endpoint project, which dropped the M365 identity and email half
   because it needs a test tenant. This project is that half, done on its own.
 - Automation first, analyst on the gaps. In E5, AIR already clusters the phishing,
