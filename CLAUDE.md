@@ -2,7 +2,7 @@
 
 A solo portfolio project. One Microsoft 365 E5 trial tenant. The owner simulates an
 account compromise and BEC (phishing, unusual sign-in, OAuth consent grant for
-persistence, inbox forwarding rule, payment fraud and internal phishing from a
+persistence, inbox rules to forward and hide mail, payment fraud and internal phishing from a
 finance user's mailbox), reviews what Defender's automated
 investigation (AIR) found and proposed, investigates only the gaps it leaves, contains and hardens, and writes a post-incident report. The focus is
 investigation and reporting, not building.
@@ -23,6 +23,7 @@ Status: planning. Nothing is built yet.
 - Scope is the five-step incident in the README. No endpoint work (that is project-Endpoint-IR-Lab), no SOAR.
 - Step 3 (OAuth consent) is persistence made from the compromised session, not a second initial access. Do not add a consent-phishing email.
 - The victim is a standard finance account, not an admin. Admin compromise is covered only by the privilege check (P5) and the report's comparison section; a full admin run is wave 2. The "supplier" in step 5 is a lab mailbox.
+- Never loosen a default security setting to make a step work (see Settings before and after). If a default blocks a step, record it as a result. Step 2 passes MFA through a user who is talked into approving it, not through a setting.
 - The attachment in step 1 is the EICAR test file only, never a real malware sample, and the investigation of it stays on the email side.
 - No options or files "for later". If a value is not set by the owner, pick a sensible one and say so; the plan can change once the lab runs.
 

@@ -2,7 +2,8 @@
 
 A Microsoft 365 E5 trial tenant in which I simulate one complete account compromise
 and business email compromise (BEC): phishing, an unusual sign-in, an OAuth consent
-grant that keeps the attacker in the mailbox, an inbox forwarding rule, and payment
+grant that keeps the attacker in the mailbox, inbox rules that try to forward mail out
+and hide the supplier's replies, and payment
 fraud and internal phishing sent from a finance user's mailbox. Defender's automated
 investigation and response (AIR) runs first; I review what it found and proposed,
 approve or reject its actions, then investigate what it does not cover. I contain,
@@ -30,7 +31,7 @@ answered with evidence from the tenant, not from the simulation notes.
 | # | Problem | What the project shows |
 |---|---------|------------------------|
 | P1 | A password reset does not end the compromise. The OAuth consent grant, the inbox rule and tokens already issued keep working. | Containment in order: revoke sessions, reset the password, remove the inbox rule, revoke the app's consent grant. A re-test then shows each attacker foothold is rejected. |
-| P2 | A forwarding inbox rule is quiet, so mail leaves the organisation unseen. | The rule is found, tied to the session that created it, and the mail it forwarded is counted. |
+| P2 | Inbox rules are quiet: one tries to send mail out, another hides replies the user should see. | Both rules are found and tied to the session that created them; attempted forwards (and whether they bounced) are counted, and the hidden replies are found. |
 | P3 | The client's first question is which mail was read and whether they must notify anyone. | Purview Audit `MailItemsAccessed` scopes what the attacker read. The report states what was accessed and the evidence for it, as input to the client's notification decision (for example, Australia's Notifiable Data Breaches scheme). |
 | P4 | Mail from a real internal finance mailbox is trusted: a request to change bank details or a link to colleagues looks legitimate. | Every payment-fraud email and internal phishing email is traced to its recipients and clicks, the delivered messages are removed, and the report names who must be warned before money moves. |
 | P5 | Nobody checks whether the attacker reached admin rights, so a tenant takeover can be missed. | A privilege check with evidence: role assignments, admin consent, new app credentials and mail flow rule changes in the incident window. The report states what was found and how the response would change for an admin account. |
@@ -48,14 +49,14 @@ can make money move. That is the account BEC goes after.
 | Step | What happens |
 |------|--------------|
 | 1 | A phishing campaign reaches several users: the finance user gets a credential-phishing link and clicks it; a colleague gets a version with an attachment, which Defender for Office 365 blocks |
-| 2 | Unusual sign-in to the account |
+| 2 | Unusual sign-in from another country with the stolen password. The sign-in asks for MFA; posing as IT support on a call, the attacker reads out the number on screen and the finance user enters it in Authenticator. In the lab I approve it on the test user's phone, standing in for that call |
 | 3 | Persistence: signed in as the user, the attacker adds the mailbox to a legitimate third-party mail client (eM Client), which grants that app mailbox access that survives a password reset |
-| 4 | Inbox rule that forwards mail outside the organisation |
+| 4 | Two inbox rules: one forwards mail to an outside address, which the tenant's default blocks (the forwarded mail bounces); one moves the supplier's replies into an obscure folder so the finance user does not see them |
 | 5 | From the finance mailbox, the attacker sends a bank-details change request to a lab "supplier" contact, and phishing to colleagues |
 
 Planned MITRE ATT&CK mapping: phishing (T1566.002 link, T1566.001 attachment), valid
-cloud account (T1078.004), cloud application integration for persistence (T1671), email
-forwarding rule (T1114.003), internal spearphishing (T1534) and financial theft (T1657).
+cloud account (T1078.004), MFA request approved through a fake IT call (T1621, T1566.004), cloud application integration for persistence (T1671), email
+forwarding rule (T1114.003), email hiding rule (T1564.008), internal spearphishing (T1534) and financial theft (T1657).
 The tables for each step are confirmed against the real data in phase 1.
 
 Step 1 is scoped as a campaign, not a single email: who else received it, what verdict
@@ -79,7 +80,7 @@ story, so the lab adds real uncertainty instead of acting out mistakes:
 
   | Noise | Looks like | Ruled out by |
   |-------|------------|--------------|
-  | A colleague signs in through a VPN in another country (travel) | A second compromised account | MFA satisfied, known device, nothing suspicious after the sign-in |
+  | A colleague signs in through a VPN in another country (travel) | A second compromised account | MFA satisfied on the user's own registered device, known laptop, matches a planned trip, nothing suspicious after the sign-in |
   | A colleague creates a normal inbox rule (newsletters to a folder) | A second malicious rule | Created from that user's own session; no external forwarding |
   | A colleague consents to a low-permission app | A second persistence app | Only `User.Read`; no mailbox reads by that app |
   | The "supplier" sends normal invoice emails before the attack | Every supplier email is fraud | Only one message asks to change bank details, and it came from the attacker's session |
@@ -144,6 +145,94 @@ report covers each, with who did what and when.
 | Account | After containment the account is back to a known-good state: no unknown sessions, app grants, inbox rules or MFA methods. A re-test shows each attacker foothold is rejected (P1). | Re-test results |
 | People | The impersonated supplier and every colleague who received the phishing are told what happened and what to ignore or check. | List of who was told and when |
 
+### Where the recovery information comes from and how it is checked
+
+One rule applies to every area: nothing the attacker wrote is used to check anything.
+Bank details, phone numbers and names in the fraud email are evidence, not contacts.
+
+- **Funds**
+  - *Source:* the fraud email itself (Explorer or `EmailEvents`), for when it was sent,
+    to whom and what bank details it asked for. The client's accounts payable record
+    shows whether any payment went out after that time. In the lab there is no payment,
+    so the AP record is part of the procedure, not a result.
+  - *Check:* compare the bank details in the email with the supplier's details already on
+    file, and confirm with the supplier by calling the number on file. Any payment made
+    after the email was sent goes to the bank's fraud team.
+- **Mail**
+  - *Source:* the inbox rule's creation event and its conditions (`CloudAppEvents`,
+    `New-InboxRule`), message trace or `EmailEvents` for every message that matched
+    those conditions after the rule was created, and the mailbox's Deleted Items and
+    Recoverable Items (Purview content search).
+  - *Check:* each matched message is either back in the Inbox or accounted for. Forward
+    attempts are counted from message trace (to the external address, delivered or
+    bounced), and the count is the same number used for P2.
+- **Account**
+  - *Source:* the known-good baseline taken in phase 1 (MFA methods, app grants, inbox
+    rules); after containment, the Entra audit log, the user's MFA methods, enterprise app
+    consent grants, the mailbox's inbox rules, and interactive and non-interactive sign-ins.
+  - *Check:* the state after containment matches the baseline, item by item. The re-test
+    attempts (P1) appear as failed sign-ins with the expected error code, not as
+    successful ones.
+- **People**
+  - *Source:* recipients of the fraud and phishing emails from message trace or
+    `EmailEvents` (and the AIR email cluster), clicks from `UrlClickEvents`, and the
+    supplier's contact from the client's own records.
+  - *Check:* every recipient on the list has a notification entry with a time. Anyone
+    who clicked also gets a sign-in check. The supplier is reached through the contact
+    on file, never by replying to the fraud thread.
+
+Table and field names are confirmed against real data in phase 1.
+
+## Settings before and after
+
+The lab is only valid if the attack ran against a tenant as it comes, with no security
+setting loosened to let it through, and if each hardening change is shown to stop the
+step it targets. So the settings are recorded twice.
+
+**Baseline (phase 1).** Before the attack, each setting that can change the story is
+recorded with a screenshot. The "expected default" column comes from Microsoft's
+documentation; the recorded value replaces it, and if it differs the story is adjusted
+and the change goes into Design notes.
+
+| Setting | Where | Expected default | Step it affects |
+|---------|-------|------------------|-----------------|
+| User consent to apps | Entra, Enterprise apps, Consent and permissions | Microsoft managed; mail-client policy lets users consent for eM Client | 3 |
+| Admin consent requests | Entra, Enterprise apps | Off | 3 |
+| Automatic external forwarding | Defender, Anti-spam, outbound policy | Automatic – System-controlled, which acts as Off in new tenants | 4 |
+| Security defaults and MFA | Entra, Properties | On: every user registers MFA (no 14-day grace period), number matching in Authenticator; users are prompted when Microsoft judges it necessary, for example a new location | 2 |
+| Authenticator prompt context | Entra, Authentication methods, Microsoft Authenticator | Location and app name: Microsoft managed, currently off | 2 |
+| Report suspicious activity | Entra, Authentication methods, Settings | Microsoft managed, currently off | 2 |
+| Conditional Access | Entra, Conditional Access | None | 2 |
+| Email threat protection | Defender, Preset security policies | Built-in protection only (Safe Links and Safe Attachments) | 1 |
+| Audit and `MailItemsAccessed` | Purview, Audit | On | Investigation (P3) |
+| AIR automation level and attack disruption | Defender, Settings | Remediation needs approval; disruption on | Investigation (P6) |
+
+Why step 2 still works with MFA on: no setting lets the attacker skip MFA. The user is
+talked into approving it, which is how attackers get past number matching today. That
+is the gap the defaults leave, and the hardening and training below aim at it.
+
+**Hardening (phase 5).** Each change says why it is there and which step it targets, and
+the same step is run again against the hardened tenant. The re-test result goes next to
+each row in the report; a step the change does not stop is reported as not stopped.
+
+| Change | Before | After | Why | Re-test |
+|--------|--------|-------|-----|---------|
+| Restrict user consent | Users can consent for mail clients | User consent off; mail-client policy off; admin consent requests on | The grant in step 3 is what outlived the password reset (P1) | Add the mailbox to eM Client again as the finance user: it should end in an admin request, not a grant |
+| Forwarding set explicitly | Automatic – System-controlled | Off – Forwarding is disabled | Expected to have blocked step 4's forward already, but Microsoft advises an explicit value because Automatic can differ by tenant (P2) | Recreate the forwarding rule: forwarded mail bounces with 5.7.520 |
+| Alert on suspicious inbox rules | Default alert policies only | Check the built-in detections for suspicious inbox rules are on and reach the SOC | The hiding rule in step 4 is not stopped by any setting; it has to be seen | Recreate the hiding rule: an alert should be raised |
+| Move from security defaults to Conditional Access | Security defaults | Microsoft's path for E5 tenants: security defaults off and, in the same change, CA policies for MFA for all users, MFA for admins and blocking legacy authentication | Security defaults cannot be customised, and the location rule below needs CA. The tenant is never left without MFA | Sign in with the password only: MFA is still required, now shown as a CA result in the sign-in log |
+| Authenticator prompt context and reporting | Prompt shows only the number | Location and app name shown in the prompt; report suspicious activity on | In step 2 the user approved a prompt with nothing showing it came from another country | Repeat the sign-in through the VPN: the prompt shows the foreign location, and the user reports it instead of approving |
+| Conditional Access: location | Sign-in allowed from any country | Named location for Australia; sign-ins from other countries are blocked; a travel group can be excluded for a set period | The sign-in in step 2 came from another country | Sign in again through the VPN exit abroad: blocked, with the CA result in the sign-in log |
+| Standard preset security policy | Built-in protection only | Standard preset policy for all users | Stricter phishing thresholds and Safe Links for the lures in step 1 | Send the same lures again and compare the verdicts |
+| Bank-details call-back rule | No written rule | Any change to bank details is confirmed by calling the number on file | Step 5 is a process problem a setting cannot fix | Send the fraud email again: finance follows the call-back rule |
+| Attack simulation training | None | One run copying the real lures | Users are part of detection (reporting) and prevention. Includes the step 2 lesson: IT never asks you to approve a prompt or type a number | Who clicked and who reported, recorded as numbers |
+
+Not changed, with the reason: the EICAR attachment was blocked by the default protection,
+and internal phishing from a real mailbox (step 5) still lands after hardening. Its
+answers are detection, AIR and training, not a setting. Time-of-day sign-in limits are
+not used: Conditional Access has no time condition, and finance staff work odd hours at
+month end, so the cost is high for little gain.
+
 ## Phases
 
 The E5 trial runs for about a month (25 licences), so
@@ -154,12 +243,12 @@ phase 3 is written.
 
 | Phase | Work | Done when |
 |-------|------|-----------|
-| 0. Prepare (no tenant) | Attack run sheet for steps 1–5, including what to do if automatic attack disruption disables the account partway (stop, record it as a result, and decide whether to re-run the later steps); investigation checklist per problem (P1–P6); first KQL drafts with tables and fields commented; report and recovery templates; the noise list and the randomiser script; hypothesis log template; list of lab users and mailboxes; the Outlook.com mailbox and VPN ready. | Every step has a planned evidence source, and the run sheet can be followed without the tenant in front of me |
-| 1. Tenant baseline | Start the trial. Create the lab users: the finance user and two colleagues. Record the default settings that change the story: user consent, external forwarding, anti-malware and Safe Attachments, audit including `MailItemsAccessed`, AIR's automation level (which actions need approval) and whether automatic attack disruption is on. Send test traffic and check the tables and field names the KQL drafts rely on. | Defaults recorded with screenshots; field names confirmed or the drafts corrected; checks noted in Design notes |
+| 0. Prepare (no tenant) | Attack run sheet for steps 1–5, including what to do if automatic attack disruption disables the account partway (stop, record it as a result, and decide whether to re-run the later steps); investigation checklist per problem (P1–P6); first KQL drafts with tables and fields commented; report and recovery templates; the noise list and the randomiser script; the fake IT call script for step 2; hypothesis log template; list of lab users and mailboxes; the Outlook.com mailbox and VPN ready. | Every step has a planned evidence source, and the run sheet can be followed without the tenant in front of me |
+| 1. Tenant baseline | Start the trial. Create the lab users: the finance user and two colleagues. Record every setting in the baseline table (Settings before and after) with a screenshot. Send test traffic and check the tables and field names the KQL drafts rely on. | Baseline table filled in with the recorded values and screenshots; field names confirmed or the drafts corrected; checks noted in Design notes |
 | 2. Run the attack | Run the randomiser, then follow its schedule: the campaign (link and EICAR attachment), sign-in from a second network, consent grant, inbox rule, fraud and phishing emails, with the noise items mixed in. Colleagues report what they received. | All five steps and the chosen noise ran; the randomiser output is sealed |
 | 3. Review automation, then investigate the gaps | Start from the first alert or user report and the AIR investigation it started. Check each AIR finding against the evidence and approve or reject each pending action, with the reason. Then investigate only what AIR did not cover: the OAuth grant, what was read (P3), the privilege check (P5), and anything it missed. Check and rule out each noise item met on the way. Log every hypothesis. Build the timeline. | Automation review, hypothesis log and walkthrough written; time to detect, AIR time, analyst time and time on dead ends recorded; then the sealed output is opened and compared |
 | 4. Contain and recover | The remaining containment in order, beyond what AIR did, then the re-test (P1). Restore hidden mail, write the funds procedure and the notification record. | Re-test shows every attacker foothold rejected; recovery record complete |
-| 5. Harden and train | Restrict user consent and turn on admin consent requests; block automatic external forwarding; tighten Conditional Access for sign-in; one Attack simulation training run copying the real lures. Re-run the relevant attack steps against the hardened tenant. | Each hardening change has a before and after result; simulation results recorded |
+| 5. Harden and train | Make each change in the hardening table and run its re-test against the hardened tenant; one Attack simulation training run copying the real lures. | Every row in the hardening table has a re-test result, including any step it did not stop; simulation results recorded |
 | 6. Report and publish | Post-incident report with the MITRE mapping, metrics and the admin comparison. Add a Results section with the real numbers; update the site page. | Report in the repo; README and site match the real run |
 
 Wave 2, only if phase 6 is done and the trial still has time: the same story against an
@@ -169,14 +258,23 @@ admin account.
 
 The plan is a starting point; any of these can change once the lab is running.
 
-- **The external mailbox.** A free Outlook.com mailbox made for the lab receives the
-  forwarded mail (step 4) and plays the "supplier" (step 5). No real third party
+- **The external mailbox.** A free Outlook.com mailbox made for the lab is the target
+  of the forwarding rule (step 4) and plays the "supplier" (step 5). No real third party
   receives anything.
 - **The second network for step 2.** The attacker signs in through a VPN exit in another
   country.
 
 ## Design notes
 
+- Two inbox rules in step 4, not one. A new tenant blocks automatic external forwarding
+  by default, and the attacker does not need it: eM Client already syncs the whole
+  mailbox. The rule that matters in payment fraud is the one that hides the supplier's
+  "did you really change your bank details?" reply. The bounced forward stays in the
+  story as a step the defaults stopped.
+- No security setting is loosened to make the attack work. Step 2 gets past MFA the way
+  attackers do against number matching, by talking the user into approving it, so the
+  tenant stays on its defaults and the investigation has to deal with a sign-in where
+  MFA succeeded but the sign-in was still malicious.
 - Real uncertainty, not acted-out mistakes. Writing wrong turns into a story I already
   know would read as staged. Benign noise and a sealed randomiser make the dead ends real,
   and the hypothesis log shows each one with its evidence. Telling noise from attack is
