@@ -1,0 +1,26 @@
+// Q: Who clicked links in a given set of messages, when, allowed or blocked, and did anyone click through a warning?
+// Serves: P4 (clicks on internal phishing), step 1 (the finance user's click on the campaign link).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   UrlClickEvents: Timestamp, AccountUpn, Url, UrlChain, ActionType, IsClickedThrough, ThreatTypes,
+//     DetectionMethods, IPAddress, Workload, AppName, NetworkMessageId, ReportId
+//   EmailEvents: NetworkMessageId, SenderFromAddress, Subject, RecipientEmailAddress
+// Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-urlclickevents-table
+// Note from the doc: clicks from Drafts or Sent Items may not join to EmailEvents on NetworkMessageId.
+//
+let SenderOfInterest = "";   // victim UPN for internal phishing, or attacker address for step 1
+let WindowStart      = datetime(null);
+let WindowEnd        = datetime(null);
+let Msgs =
+    EmailEvents
+    | where Timestamp between (WindowStart .. WindowEnd)
+    | where SenderFromAddress =~ SenderOfInterest
+    | distinct NetworkMessageId, Subject, SenderFromAddress;
+UrlClickEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| join kind=inner Msgs on NetworkMessageId
+| project Timestamp, AccountUpn, Subject, Url, UrlChain, ActionType, IsClickedThrough, ThreatTypes,
+          DetectionMethods, IPAddress, Workload, AppName, NetworkMessageId, ReportId
+| order by Timestamp asc
+// Everyone who clicked gets a sign-in check (01/02 with their UPN), per the README's recovery checks.

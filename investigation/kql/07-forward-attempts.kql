@@ -1,0 +1,29 @@
+// Q: How many messages did the victim's mailbox send to an external address in the window, and with what result?
+// Serves: P2 (count of attempted forwards and whether they bounced). Same count is used in Recovery (mail).
+// STATUS: DRAFT. Check against real data in phase 1. Main source is message trace (Exchange admin center);
+// this query is a cross-check.
+//
+// Tables and fields:
+//   EmailEvents: Timestamp, NetworkMessageId, InternetMessageId, SenderFromAddress, SenderMailFromAddress,
+//     RecipientEmailAddress, RecipientDomain, EmailDirection, DeliveryAction, DeliveryLocation,
+//     ForwardingInformation, Subject, EmailActionPolicy, OrgLevelAction, OrgLevelPolicy
+// Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailevents-table
+// Not confirmed: whether a forward blocked by the outbound spam policy (NDR 5.7.520) appears here,
+// and with which DeliveryAction; and the JSON shape of ForwardingInformation.
+//
+let VictimUpn      = "";
+let ExternalTarget = "";   // the address in the forwarding rule, from 06-inbox-rules.kql
+let WindowStart    = datetime(null);
+let WindowEnd      = datetime(null);
+EmailEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where EmailDirection == "Outbound"
+| where SenderFromAddress =~ VictimUpn or SenderMailFromAddress =~ VictimUpn
+     or tostring(ForwardingInformation) has VictimUpn
+| where isempty(ExternalTarget) or RecipientEmailAddress =~ ExternalTarget
+| project Timestamp, NetworkMessageId, InternetMessageId, SenderFromAddress, SenderMailFromAddress,
+          RecipientEmailAddress, Subject, DeliveryAction, DeliveryLocation, ForwardingInformation,
+          EmailActionPolicy, OrgLevelAction, OrgLevelPolicy
+| order by Timestamp asc
+// Message trace: sender = victim, recipient = ExternalTarget, window as above; record Status
+// (Delivered / Failed) and the NDR code for each. The P2 count comes from there.

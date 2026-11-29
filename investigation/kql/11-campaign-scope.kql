@@ -1,0 +1,36 @@
+// Q: Who received the step 1 campaign, what verdict did each copy get, was it delivered, and where is it now?
+// Serves: step 1 campaign scoping (link to the finance user, EICAR attachment to a colleague, ZAP).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   EmailEvents: Timestamp, NetworkMessageId, SenderFromAddress, SenderMailFromAddress, SenderIPv4,
+//     RecipientEmailAddress, Subject, EmailClusterId, DeliveryAction, DeliveryLocation,
+//     LatestDeliveryLocation, LatestDeliveryAction, ThreatTypes, ThreatNames, DetectionMethods,
+//     OriginalThreatTypes, EmailActionPolicy, UrlCount, AttachmentCount, AuthenticationDetails
+//   EmailAttachmentInfo: NetworkMessageId, FileName, FileType, SHA256, ThreatTypes, ThreatNames, DetectionMethods
+//   EmailUrlInfo: NetworkMessageId, Url, UrlDomain
+//   EmailPostDeliveryEvents: NetworkMessageId, RecipientEmailAddress, ActionType, Action, ActionResult, Timestamp
+// Docs: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailevents-table
+//       https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailattachmentinfo-table
+//       https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailurlinfo-table
+//       https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailpostdeliveryevents-table
+//
+let CampaignSender = "";   // from the first alert or user report
+let WindowStart    = datetime(null);
+let WindowEnd      = datetime(null);
+EmailEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where SenderFromAddress =~ CampaignSender or SenderMailFromAddress =~ CampaignSender
+| join kind=leftouter (EmailAttachmentInfo
+      | summarize Files = make_set(FileName), FileThreats = make_set(ThreatNames) by NetworkMessageId) on NetworkMessageId
+| join kind=leftouter (EmailUrlInfo | summarize Urls = make_set(Url) by NetworkMessageId) on NetworkMessageId
+| join kind=leftouter (EmailPostDeliveryEvents
+      | summarize PostActions = make_set(strcat(ActionType, ": ", Action, " -> ", ActionResult))
+        by NetworkMessageId, RecipientEmailAddress) on NetworkMessageId, RecipientEmailAddress
+| project Timestamp, RecipientEmailAddress, Subject, EmailClusterId, SenderIPv4, AuthenticationDetails,
+          DeliveryAction, DeliveryLocation, LatestDeliveryLocation, LatestDeliveryAction,
+          ThreatTypes, ThreatNames, DetectionMethods, OriginalThreatTypes, EmailActionPolicy,
+          Files, FileThreats, Urls, PostActions
+| order by RecipientEmailAddress asc, Timestamp asc
+// Compare with the AIR email cluster: same recipients and counts? The report uses the verdict
+// Defender shows for the EICAR file, whatever it is.

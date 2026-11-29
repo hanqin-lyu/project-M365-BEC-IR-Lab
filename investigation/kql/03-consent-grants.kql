@@ -1,0 +1,33 @@
+// Q: Who consented to which app, with which permissions, from which IP, in the window?
+// Serves: P1 (the grant that outlives a password reset), noise (colleague consenting to a low-permission app).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   CloudAppEvents: Timestamp, ActionType, AccountObjectId, AccountDisplayName, IPAddress,
+//     CountryCode, UserAgent, ObjectName, ObjectId, OAuthAppId, IsAdminOperation,
+//     RawEventData (ModifiedProperties, Target, ResultStatus), ActivityObjects
+// Docs: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-cloudappevents-table
+//       https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/app-perms-audit-logs (activity names)
+//       https://learn.microsoft.com/en-us/entra/architecture/security-operations-applications (ConsentContext.IsAdminConsent)
+// Not confirmed: exact ActionType strings in CloudAppEvents (full stop at the end or not),
+// and the position of ConsentAction.Permissions inside ModifiedProperties. Hence "has" and mv-expand.
+//
+let WindowStart = datetime(null);
+let WindowEnd   = datetime(null);
+CloudAppEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where ActionType has_any ("Consent to application", "Add delegated permission grant",
+                            "Add app role assignment", "Add service principal")
+| mv-expand Prop = RawEventData.ModifiedProperties
+| extend PropName = tostring(Prop.Name), PropNew = tostring(Prop.NewValue)
+| where PropName in ("ConsentContext.IsAdminConsent", "ConsentAction.Permissions",
+                     "DelegatedPermissionGrant.Scope", "ConsentAction.OnBehalfOfAll")
+     or isempty(PropName)
+| summarize Props = make_bag(bag_pack(PropName, PropNew)),
+            ResultStatus = take_any(tostring(RawEventData.ResultStatus))
+         by Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, CountryCode,
+            UserAgent, ObjectName, ObjectId, OAuthAppId, IsAdminOperation, ReportId
+| order by Timestamp asc
+// Cross-check in the portal: Entra admin center > Enterprise apps > Audit logs, activity "Consent to application".
+// For each grant: delegated or admin consent? Scopes (Mail.Read, Mail.Send, offline_access vs User.Read only)?
+// Same IP as the suspicious sign-in (01/02)?

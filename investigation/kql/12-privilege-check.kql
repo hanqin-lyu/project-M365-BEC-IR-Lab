@@ -1,0 +1,47 @@
+// Q: In the incident window, was any admin right gained or used: role assignment, admin consent,
+// new app credentials, mail flow rule, mailbox forwarding or delegation change?
+// Serves: P5 (privilege check; expected answer is no, but it must come from the logs).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   CloudAppEvents: Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, CountryCode,
+//     IsAdminOperation, ObjectName, ActivityObjects, RawEventData (ModifiedProperties, Parameters, ObjectId)
+//   EntraIdSignInEvents: Timestamp, AccountUpn, IPAddress, Country, ErrorCode, Application
+// Docs: https://learn.microsoft.com/en-us/defender-cloud-apps/ops-guide/ops-guide-ad-hoc ("Add member to role.")
+//       https://learn.microsoft.com/en-us/purview/audit-log-activities (service principal and delegation operations)
+//       https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/app-perms-audit-logs (consent activity names)
+//       https://learn.microsoft.com/en-us/purview/audit-log-identify-mailboxes (Set-Mailbox for forwarding, Add-MailboxPermission)
+// Not confirmed: every ActionType string below as it appears in CloudAppEvents; "has" is used to
+// tolerate the trailing full stop. New-TransportRule / Set-TransportRule names are Exchange cmdlet names.
+//
+let WindowStart = datetime(null);
+let WindowEnd   = datetime(null);
+// Part A: privileged changes by anyone.
+CloudAppEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where ActionType has_any (
+        "Add member to role", "Add eligible member to role", "Add scoped member to role",
+        "Add service principal credentials", "Update application", "Add owner to application",
+        "Add owner to service principal", "Add app role assignment", "Add delegation entry",
+        "Set delegation entry", "Consent to application",
+        "New-TransportRule", "Set-TransportRule", "Enable-TransportRule",
+        "Set-Mailbox", "Add-MailboxPermission", "Add-RecipientPermission",
+        "Set-OwaMailboxPolicy", "New-InboundConnector", "New-OutboundConnector",
+        "Set-Domain", "Set domain authentication", "Update conditional access policy")
+| extend AdminConsent = tostring(RawEventData.ModifiedProperties) has "IsAdminConsent"
+                        and tostring(RawEventData.ModifiedProperties) has "True"
+| project Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, CountryCode,
+          IsAdminOperation, ObjectName, AdminConsent, ActivityObjects, RawEventData
+| order by Timestamp asc
+
+// Part B: break-glass account sign-ins (README: its sign-ins are part of the P5 check). Run it on its own.
+let WindowStart   = datetime(null);
+let WindowEnd     = datetime(null);
+let BreakGlassUpn = "";
+EntraIdSignInEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where AccountUpn =~ BreakGlassUpn
+| project Timestamp, AccountUpn, IPAddress, Country, ErrorCode, Application
+// Also check in the portal, as of the end of the window: Entra > Roles and admins (assignments for the
+// victim), Enterprise apps > the consented app > Permissions (admin consent tab empty?), Exchange admin
+// center > Mail flow > Rules, and the victim mailbox's forwarding setting.
