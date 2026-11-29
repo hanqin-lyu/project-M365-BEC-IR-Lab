@@ -182,9 +182,12 @@ output is the record the findings are compared against.
   and the hardening would differ if the account had been an admin
   (standard account: user consent limits, external forwarding blocked, call-back checks
   before bank details change; admin account: separate admin accounts without a mailbox,
-  PIM, phishing-resistant MFA)
-- A recovery record (see Recovery)
-- A notification record: who was told, when, how, and through which contact on file
+  PIM, phishing-resistant MFA). Template:
+  [report/post-incident-report-template.md](report/post-incident-report-template.md)
+- A recovery record (see Recovery). Template:
+  [report/recovery-record-template.md](report/recovery-record-template.md)
+- A notification record: who was told, when, how, and through which contact on file.
+  Template: [report/notification-record-template.md](report/notification-record-template.md)
 - A user training record (see User reporting and training)
 
 ## User reporting and training

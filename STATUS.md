@@ -68,20 +68,13 @@ targets."
   results are left out.
 
 【下一步】
-1. Phase 0 sessions reported 2026-11-29; work is on four unmerged branches
-   (claude/phase0-infra-416cee, -attack-4fa7a1, -def-4503db, -report-0f5d54).
-2. Option A chosen 2026-11-29: the owner knows what ran; the randomiser only takes
-   timing and noise out of his hands, and every finding must stand on log evidence.
-   README rewritten (Noise and wrong turns, Phases, Design notes). 2-attack files
-   fixed to match and checked. 3-def restored its README (changes now on main) and
-   aligned checklist.md. 1-infra reporter fix done. Phase 0 session work complete;
-   branches not merged (attack/ stays unmerged until the walkthrough is written).
-   Open for the owner: VPN exit country (distinct from the N1 travel country).
-3. README batch applied on main (uncommitted): app connector baseline row, phase 1
-   test traffic, notification record, colleague-b reports, lab-admin unlicensed, one
-   break-glass, one phone, MailItemsAccessed Sync limit, inbox rules in OWA.
-   Left: name the template files under Deliverables after report/ is merged.
-4. Owner: two Outlook.com lab mailboxes, harmless link page and VPN ready.
+1. Phase 0 session work done and merged to main 2026-11-29 (eff18a1): docs/, investigation/,
+   report/. attack/ is committed on claude/phase0-attack-4fa7a1 (82116d8) and is merged
+   only after the 3-def walkthrough is written.
+2. Owner: two Outlook.com lab mailboxes, harmless link page and VPN ready; pick the VPN
+   exit country for step 2 (distinct from the N1 travel country).
+3. Then phase 1 (1-infra, owner runs): start the trial, create accounts, record the
+   baseline, send test traffic, confirm KQL table and field names.
 
 【已部署资源清单】
 None. The E5 trial has not been started.
