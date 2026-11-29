@@ -1,0 +1,28 @@
+// Q: When and from where did a consented app get tokens for the user, and did that stop after revocation?
+// Serves: P1 (app access survives the password reset until the grant is revoked; re-test fails afterwards).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   EntraIdSignInEvents: Timestamp, AccountUpn, Application, ApplicationId, ResourceDisplayName,
+//     ResourceId, LogonType, IPAddress, Country, ErrorCode, ClientAppUsed, UserAgent, SessionId,
+//     UniqueTokenId, LastPasswordChangeTimestamp
+// Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-entraidsigninevents-table
+// Not confirmed: whether eM Client token refreshes carry eM Client's ApplicationId, and the
+// LogonType value for non-interactive sign-ins. Find the app ID first from 03-consent-grants.kql.
+//
+let VictimUpn   = "";
+let AppId       = "";   // the consented app's ID from 03; leave empty to see all apps
+let WindowStart = datetime(null);
+let WindowEnd   = datetime(null);
+EntraIdSignInEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where AccountUpn =~ VictimUpn
+| where isempty(AppId) or ApplicationId == AppId
+| summarize First = min(Timestamp), Last = max(Timestamp), Count = count(),
+            Ips = make_set(IPAddress), Countries = make_set(Country),
+            Errors = make_set(ErrorCode), LogonTypes = make_set(LogonType)
+         by AccountUpn, Application, ApplicationId, ResourceDisplayName, bin(Timestamp, 1h)
+| order by Timestamp asc
+// Reading it: put the containment times (revoke sessions, password reset, grant revoked) on the
+// same timeline. Expected pattern to test, not assume: successes continue after the reset and
+// change to an error code after the grant is revoked.

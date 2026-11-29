@@ -1,0 +1,44 @@
+// Q: What did the victim's mailbox send in the window, to whom, and from which client/IP?
+// Serves: P4 (every fraud and phishing email traced to recipients), noise (normal supplier invoice thread).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   EmailEvents: Timestamp, NetworkMessageId, InternetMessageId, SenderFromAddress, RecipientEmailAddress,
+//     EmailDirection, Subject, UrlCount, AttachmentCount, DeliveryAction, DeliveryLocation,
+//     LatestDeliveryLocation, ThreatTypes, EmailClusterId
+//   EmailUrlInfo: NetworkMessageId, Url, UrlDomain, UrlLocation
+//   CloudAppEvents: ActionType ("Send"), RawEventData (ClientIP, ClientInfoString, SessionId, Item.InternetMessageId)
+// Docs: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailevents-table
+//       https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailurlinfo-table
+//       https://learn.microsoft.com/en-us/purview/audit-log-exchange-properties ("Send" operation)
+// Not confirmed: that the "Send" mailbox audit action reaches CloudAppEvents for this user, and the
+// field that carries the InternetMessageId in that record. Part B is a draft for tying each sent
+// message to the session that sent it.
+//
+let VictimUpn   = "";
+let WindowStart = datetime(null);
+let WindowEnd   = datetime(null);
+// Part A: what was sent and to whom.
+EmailEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where SenderFromAddress =~ VictimUpn
+| join kind=leftouter (EmailUrlInfo | summarize Urls = make_set(Url) by NetworkMessageId) on NetworkMessageId
+| project Timestamp, NetworkMessageId, InternetMessageId, EmailDirection, RecipientEmailAddress,
+          Subject, UrlCount, Urls, AttachmentCount, DeliveryAction, DeliveryLocation,
+          LatestDeliveryLocation, ThreatTypes, EmailClusterId
+| order by Timestamp asc
+
+// Part B: which session sent each message. Run it on its own.
+let VictimUpn   = "";
+let WindowStart = datetime(null);
+let WindowEnd   = datetime(null);
+CloudAppEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where ActionType == "Send"
+| where tostring(RawEventData.MailboxOwnerUPN) =~ VictimUpn
+| project Timestamp, IPAddress, ClientIP = tostring(RawEventData.ClientIP),
+          ClientInfo = tostring(RawEventData.ClientInfoString), SessionId = tostring(RawEventData.SessionId),
+          Subject = tostring(RawEventData.Item.Subject), InternetMessageId = tostring(RawEventData.Item.InternetMessageId)
+| order by Timestamp asc
+// Reading it: the bank-details request is the message whose session matches the attacker's IP or
+// eM Client access. Earlier supplier-thread messages from the user's own session are noise.

@@ -1,0 +1,60 @@
+// Q: Which mail items in the victim's mailbox were accessed, by which client app and IP, and how (Sync or Bind)?
+// Serves: P3 (what the attacker read, as input to the notification decision).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   CloudAppEvents: Timestamp, ActionType ("MailItemsAccessed"), AccountObjectId, AccountDisplayName,
+//     IPAddress, CountryCode, UserAgent, OAuthAppId,
+//     RawEventData: ClientAppId, AppId, ClientIP, ClientInfoString, SessionId, MailboxOwnerUPN,
+//                   OperationCount, OperationProperties, Folders[].Path, Folders[].FolderItems[].InternetMessageId
+//   EmailEvents: InternetMessageId, NetworkMessageId, Subject, SenderFromAddress, RecipientEmailAddress, Timestamp
+// Docs: https://learn.microsoft.com/en-us/defender-cloud-apps/ops-guide/ops-guide-ad-hoc (sample query this is based on)
+//       https://learn.microsoft.com/en-us/purview/audit-log-exchange-properties (ClientAppId, Folders, OperationCount)
+//       https://learn.microsoft.com/en-us/purview/audit-log-investigate-accounts (Sync vs Bind, MailAccessType)
+// Not confirmed: RawEventData.AppId; OAuthAppId being filled for this ActionType; the shape of
+// OperationProperties (MailAccessType). Sync is only recorded for desktop Outlook on Windows/Mac,
+// so an eM Client sync may leave Bind records only, or none.
+//
+let VictimUpn   = "";
+let WindowStart = datetime(null);
+let WindowEnd   = datetime(null);
+// Part A: one row per audit record, to see which apps, IPs and access types are present.
+CloudAppEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where ActionType == "MailItemsAccessed"
+| where tostring(RawEventData.MailboxOwnerUPN) =~ VictimUpn
+| extend ClientAppId = tostring(RawEventData.ClientAppId),
+         AppIdRaw    = tostring(RawEventData.AppId),
+         ClientIP    = tostring(RawEventData.ClientIP),
+         ClientInfo  = tostring(RawEventData.ClientInfoString),
+         SessionId   = tostring(RawEventData.SessionId),
+         OpCount     = toint(RawEventData.OperationCount),
+         OpProps     = RawEventData.OperationProperties
+| summarize Records = count(), Items = sum(OpCount), First = min(Timestamp), Last = max(Timestamp),
+            OpPropsSample = take_any(OpProps)
+         by ClientAppId, AppIdRaw, OAuthAppId, ClientIP, ClientInfo, SessionId
+| order by First asc
+
+// Part B: per message, for the app/IP found in Part A. Run it on its own (cursor inside, Run query).
+let VictimUpn   = "";
+let WindowStart = datetime(null);
+let WindowEnd   = datetime(null);
+let SuspectAppId = "";
+let SuspectIp    = "";
+CloudAppEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where ActionType == "MailItemsAccessed"
+| where tostring(RawEventData.MailboxOwnerUPN) =~ VictimUpn
+| where tostring(RawEventData.ClientAppId) == SuspectAppId or tostring(RawEventData.ClientIP) == SuspectIp
+| mv-expand Folder = RawEventData.Folders
+| mv-expand Item = Folder.FolderItems
+| extend FolderPath = tostring(Folder.Path), InternetMessageId = tostring(Item.InternetMessageId)
+| join kind=leftouter (EmailEvents | project InternetMessageId, NetworkMessageId, Subject,
+                                            SenderFromAddress, RecipientEmailAddress, MailTime = Timestamp)
+       on InternetMessageId
+| project Timestamp, FolderPath, InternetMessageId, NetworkMessageId, Subject, SenderFromAddress,
+          RecipientEmailAddress, MailTime
+| order by Timestamp asc
+// Cross-check in Purview Audit (search MailItemsAccessed for the user): the report cites Purview,
+// since it keeps records longer than Advanced hunting. If only folder-level Sync records exist,
+// the scope is "every item in those folders", not a message list.

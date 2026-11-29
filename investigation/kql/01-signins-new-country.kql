@@ -1,0 +1,32 @@
+// Q: Which sign-ins for lab users came from a country not seen for that user in the baseline period?
+// Serves: step 2 (unusual sign-in), noise (colleague signing in through a VPN abroad).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   EntraIdSignInEvents: Timestamp, AccountUpn, AccountObjectId, Country, City, IPAddress,
+//     ErrorCode (0 = success), AuthenticationRequirement, Application, ApplicationId,
+//     ClientAppUsed, UserAgent, DeviceName, EntraIdDeviceId, IsManaged, RiskLevelDuringSignIn,
+//     RiskEventTypes, ConditionalAccessStatus, SessionId, CorrelationId
+// Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-entraidsigninevents-table
+//
+// Set before running. BaselineStart..WindowStart is "normal"; WindowStart..WindowEnd is the incident window.
+let BaselineStart = datetime(null);
+let WindowStart   = datetime(null);
+let WindowEnd     = datetime(null);
+let Baseline =
+    EntraIdSignInEvents
+    | where Timestamp between (BaselineStart .. WindowStart)
+    | where ErrorCode == 0
+    | summarize KnownCountries = make_set(Country) by AccountObjectId;
+EntraIdSignInEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| join kind=leftouter Baseline on AccountObjectId
+| where isempty(KnownCountries) or not(set_has_element(KnownCountries, Country))
+| project Timestamp, AccountUpn, Country, City, IPAddress, ErrorCode,
+          AuthenticationRequirement, Application, ApplicationId, ClientAppUsed, UserAgent,
+          DeviceName, EntraIdDeviceId, IsManaged, RiskLevelDuringSignIn, RiskEventTypes,
+          ConditionalAccessStatus, SessionId, CorrelationId
+| order by AccountUpn asc, Timestamp asc
+// Reading it: a new country alone is not compromise. For each hit, check device
+// (EntraIdDeviceId / IsManaged = the user's known laptop?), MFA, and what the session did next
+// (15-session-activity.kql). That is how the travel noise is ruled out.

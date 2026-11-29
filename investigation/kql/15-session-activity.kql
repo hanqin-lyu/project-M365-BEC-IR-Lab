@@ -1,0 +1,26 @@
+// Q: Everything one IP or Exchange session did in cloud apps, in time order.
+// Serves: tie inbox rules, sends and mail access to the attacker's session (P2, P4, P3); timeline; rule out noise
+// (activity after a colleague's VPN sign-in).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   CloudAppEvents: Timestamp, ActionType, Application, AccountDisplayName, AccountObjectId, IPAddress,
+//     CountryCode, Isp, UserAgent, ObjectName, OAuthAppId, UncommonForUser,
+//     RawEventData (SessionId, ClientIP, ClientInfoString, MailboxOwnerUPN)
+// Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-cloudappevents-table
+//      https://learn.microsoft.com/en-us/purview/audit-log-exchange-properties (SessionId, ClientIP)
+//
+let SuspectIp      = "";
+let SuspectSession = "";
+let WindowStart    = datetime(null);
+let WindowEnd      = datetime(null);
+CloudAppEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| extend SessionId = tostring(RawEventData.SessionId), ClientIP = tostring(RawEventData.ClientIP)
+| where (isnotempty(SuspectIp) and (IPAddress == SuspectIp or ClientIP startswith SuspectIp))
+     or (isnotempty(SuspectSession) and SessionId == SuspectSession)
+| project Timestamp, Application, ActionType, AccountDisplayName, IPAddress, ClientIP, CountryCode, Isp,
+          UserAgent, SessionId, ClientInfo = tostring(RawEventData.ClientInfoString),
+          Mailbox = tostring(RawEventData.MailboxOwnerUPN), ObjectName, OAuthAppId, UncommonForUser
+| order by Timestamp asc
+// ClientIP in Exchange records may carry a port suffix; hence startswith. Not confirmed.

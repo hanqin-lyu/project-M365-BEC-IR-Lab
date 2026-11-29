@@ -1,0 +1,23 @@
+// Q: Which post-delivery actions ran on mail in the window (ZAP, approved AIR actions, manual), on which
+// messages, with what result, and who approved them?
+// Serves: P6 (what automation did vs what the analyst did), P4 (delivered fraud/phishing removed).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   EmailPostDeliveryEvents: Timestamp, NetworkMessageId, InternetMessageId, RecipientEmailAddress,
+//     SenderFromAddress, ActionType (Manual remediation, Phish ZAP, Malware ZAP), Action, ActionTrigger,
+//     ActionResult, ApproverUpn, DeliveryLocation, SourceLocation, ThreatTypes, EmailDirection
+//   EmailEvents: NetworkMessageId, Subject
+// Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailpostdeliveryevents-table
+//
+let WindowStart = datetime(null);
+let WindowEnd   = datetime(null);
+EmailPostDeliveryEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| join kind=leftouter (EmailEvents | distinct NetworkMessageId, Subject) on NetworkMessageId
+| project Timestamp, ActionType, Action, ActionTrigger, ActionResult, ApproverUpn,
+          RecipientEmailAddress, SenderFromAddress, Subject, EmailDirection,
+          DeliveryLocation, SourceLocation, ThreatTypes, NetworkMessageId
+| order by Timestamp asc
+// ActionTrigger separates admin-triggered (manual or approved AIR action) from ZAP. Match each row
+// to the Action center History entry to record who decided and when.

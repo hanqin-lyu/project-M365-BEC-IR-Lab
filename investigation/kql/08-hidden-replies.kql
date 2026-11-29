@@ -1,0 +1,26 @@
+// Q: Which inbound messages from a given sender reached the victim after the hiding rule was made,
+// and where are they now?
+// Serves: P2 (the hidden replies are found), Recovery (mail: each is restored or accounted for).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   EmailEvents: Timestamp, NetworkMessageId, InternetMessageId, SenderFromAddress, RecipientEmailAddress,
+//     Subject, DeliveryAction, DeliveryLocation, LatestDeliveryLocation, LatestDeliveryAction
+// Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailevents-table
+// Note: an inbox rule moves mail after delivery, so DeliveryLocation may still say Inbox/Folder.
+// LatestDeliveryLocation may or may not reflect a rule move; not confirmed. The folder is proved
+// from Purview content search, not from this query.
+//
+let VictimUpn     = "";
+let RuleSender    = "";   // the From / condition in the hiding rule, from 06-inbox-rules.kql
+let RuleCreatedAt = datetime(null);
+let WindowEnd     = datetime(null);
+EmailEvents
+| where Timestamp between (RuleCreatedAt .. WindowEnd)
+| where RecipientEmailAddress =~ VictimUpn
+| where SenderFromAddress =~ RuleSender
+| project Timestamp, NetworkMessageId, InternetMessageId, SenderFromAddress, Subject,
+          DeliveryAction, DeliveryLocation, LatestDeliveryLocation, LatestDeliveryAction
+| order by Timestamp asc
+// Each InternetMessageId here becomes a line in the recovery record: found in which folder
+// (content search), restored to Inbox when, by whom.

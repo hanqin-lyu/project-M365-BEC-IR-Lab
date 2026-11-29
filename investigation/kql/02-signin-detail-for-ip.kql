@@ -1,0 +1,29 @@
+// Q: What did every sign-in from one IP (or for one user) look like: result, MFA, app, device?
+// Serves: step 2 detail; P1 re-test (attempts after containment should fail with an error code).
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   EntraIdSignInEvents: Timestamp, AccountUpn, IPAddress, Country, City, ErrorCode,
+//     AuthenticationRequirement, AuthenticationProcessingDetails, Application, ApplicationId,
+//     ResourceDisplayName, ResourceId, LogonType, ClientAppUsed, UserAgent, DeviceName,
+//     EntraIdDeviceId, IsManaged, IsCompliant, ConditionalAccessStatus, ConditionalAccessPolicies,
+//     RiskLevelDuringSignIn, RiskState, SessionId, UniqueTokenId, LastPasswordChangeTimestamp
+// Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-entraidsigninevents-table
+// Error code lookup: https://aka.ms/AADsigninsErrorCodes (linked from the table doc)
+//
+let SuspectIp   = "";   // set one of these two
+let SuspectUpn  = "";
+let WindowStart = datetime(null);
+let WindowEnd   = datetime(null);
+EntraIdSignInEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where (isnotempty(SuspectIp) and IPAddress == SuspectIp)
+     or (isnotempty(SuspectUpn) and AccountUpn =~ SuspectUpn)
+| project Timestamp, AccountUpn, IPAddress, Country, City, ErrorCode,
+          AuthenticationRequirement, AuthenticationProcessingDetails,
+          Application, ApplicationId, ResourceDisplayName, ResourceId, LogonType,
+          ClientAppUsed, UserAgent, DeviceName, EntraIdDeviceId, IsManaged, IsCompliant,
+          ConditionalAccessStatus, ConditionalAccessPolicies,
+          RiskLevelDuringSignIn, RiskState, SessionId, UniqueTokenId, LastPasswordChangeTimestamp
+| order by Timestamp asc
+// Note: LogonType values that mark non-interactive sign-ins are not listed in the docs; read them here.

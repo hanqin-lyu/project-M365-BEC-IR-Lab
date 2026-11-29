@@ -1,0 +1,24 @@
+// Q: Which alerts fired in the window, when, from which product, and on which users, mails, apps and IPs?
+// Serves: P6 (automation review, coverage metric: what automation saw on its own), timeline.
+// STATUS: DRAFT. Check against real data in phase 1.
+//
+// Tables and fields:
+//   AlertInfo: Timestamp, AlertId, Title, Category, Severity, ServiceSource, DetectionSource, AttackTechniques
+//   AlertEvidence: AlertId, EntityType, EvidenceRole, AccountUpn, AccountObjectId, NetworkMessageId,
+//     EmailSubject, RemoteIP, RemoteUrl, OAuthApplicationId, Application, FileName, SHA1, AdditionalFields
+// Docs: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-alertinfo-table
+//       https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-alertevidence-table
+//
+let WindowStart = datetime(null);
+let WindowEnd   = datetime(null);
+AlertInfo
+| where Timestamp between (WindowStart .. WindowEnd)
+| join kind=leftouter (AlertEvidence
+      | summarize Entities = make_set(strcat(EntityType, "|", EvidenceRole, "|",
+                    coalesce(AccountUpn, NetworkMessageId, RemoteIP, RemoteUrl, OAuthApplicationId, FileName)))
+        by AlertId) on AlertId
+| project Timestamp, AlertId, Title, Category, Severity, ServiceSource, DetectionSource,
+          AttackTechniques, Entities
+| order by Timestamp asc
+// AIR investigations, their pending and completed actions, and attack disruption actions are read in
+// the portal (Incident > Investigations; Action center > Pending / History), not here.
