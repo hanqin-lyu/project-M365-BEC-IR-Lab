@@ -140,31 +140,36 @@ logs, not from the simulation notes.
 
 ## Noise and wrong turns
 
-A real investigation starts without knowing the story and takes wrong turns. I know the
-story, so the lab adds real uncertainty instead of acting out mistakes:
+A real investigation starts without knowing the story and takes wrong turns. I run both
+sides, so I cannot be blind to what happened. Instead of acting out mistakes, the lab
+makes the investigation stand on the logs alone:
 
 - **Benign noise.** Around the attack, the other lab accounts do normal things that look
   suspicious. Each one has to be checked and ruled out with evidence.
 
   | Noise | Looks like | Ruled out by |
   |-------|------------|--------------|
-  | A colleague signs in through a VPN in another country (travel) | A second compromised account | MFA satisfied on the user's own registered device, known laptop, matches a planned trip, nothing suspicious after the sign-in |
+  | A colleague signs in through a VPN in another country (travel) | A second compromised account | Told apart by account and sign-in device: the colleague's own account, from their known laptop, matches a planned trip, nothing suspicious after the sign-in |
   | A colleague creates a normal inbox rule (newsletters to a folder) | A second malicious rule | Created from that user's own session; no external forwarding |
   | A colleague consents to a low-permission app | A second persistence app | Only `User.Read`; no mailbox reads by that app |
   | The "supplier" sends normal invoice emails before the attack | Every supplier email is fraud | Only one message asks to change bank details, and it came from the attacker's session |
   | A user reports a clean email | Another phishing wave | Clean verdict; closed as a false report |
 
-- **I do not know the details.** A randomiser script, which I run, picks the time of
-  each attack step inside a window and which noise items happen and when. It writes the
-  result to a file that stays sealed until the walkthrough is written. I know the
-  outline of the story, not the timing or which noise is in it.
+- **The randomiser decides, not me.** A randomiser script picks the time of each attack
+  step inside a window and which noise items run and when, so I do not choose timing or
+  noise to suit the detection. I run what it says, so I know what ran. The rule is that
+  the investigation proves every step and rules out every noise item from the logs,
+  never from memory or the run notes. The schedule and my attacker run log are kept
+  apart from the investigation files and opened only to compare, once the walkthrough
+  is written.
 - **A hypothesis log.** Every step of the investigation is logged: the hypothesis, the
   query, the result, the conclusion (confirmed or ruled out) and the time spent. The
   ruled-out hypotheses are the wrong turns, each with its evidence. Measured: hypotheses
   tested, how many were ruled out, and the time spent on dead ends.
 
-The report's method section says the noise was planted on purpose and that its timing
-and content were unknown during the investigation.
+The report's method section says the noise was planted on purpose, that I ran both the
+attack and the noise, and that every finding rests on log evidence. The randomiser
+output is the record the findings are compared against.
 
 ## Deliverables
 
@@ -179,15 +184,17 @@ and content were unknown during the investigation.
   before bank details change; admin account: separate admin accounts without a mailbox,
   PIM, phishing-resistant MFA)
 - A recovery record (see Recovery)
+- A notification record: who was told, when, how, and through which contact on file
 - A user training record (see User reporting and training)
 
 ## User reporting and training
 
 Users are part of both detection and prevention, so they appear at both ends of the story.
 
-- **Reporting as a detection source.** The colleague who got the blocked attachment, or
-  a colleague who got the internal phishing in step 5, reports it with the built-in
-  Report button. The investigation records whether the report or an automatic alert
+- **Reporting as a detection source.** The colleague who gets the internal phishing in
+  step 5 reports it with the built-in Report button. The colleague who gets the
+  attachment is expected never to see it (it is blocked); if it is delivered, it is
+  reported too. The investigation records whether the report or an automatic alert
   came first, and how long each took.
 - **Training after the incident.** Attack simulation training (Defender for Office 365,
   included in E5) runs one simulation that copies the real lure: a credential-harvest
@@ -273,6 +280,7 @@ and the change goes into Design notes.
 | Conditional Access | Entra, Conditional Access | None | 2 |
 | Email threat protection | Defender, Preset security policies | Built-in protection only (Safe Links and Safe Attachments) | 1 |
 | Audit and `MailItemsAccessed` | Purview, Audit | On | Investigation (P3) |
+| Microsoft 365 app connector | Defender, Settings, Cloud apps, App connectors (Microsoft 365 activities) | Not stated in the docs; recorded as found. The `CloudAppEvents` hunting table stays empty without it | Investigation (P1–P5) |
 | AIR automation level and attack disruption | Defender, Settings | Remediation needs approval; disruption on | Investigation (P6) |
 
 Why step 2 still works with MFA on: no setting lets the attacker skip MFA. The user is
@@ -305,16 +313,17 @@ month end, so the cost is high for little gain.
 
 The E5 trial runs for about a month (25 licences), so
 everything that does not need the tenant is done before it starts. I am both the
-attacker and the investigator: the randomiser's output, with the real timing and the
-noise picked, stays sealed after phase 2 and is not opened until the investigation in
-phase 3 is written.
+attacker and the investigator, so I know what ran. After phase 2 the randomiser's output
+and my attacker run log are kept out of the investigation files, and are opened only to
+compare once the investigation in phase 3 is written. Every finding has to stand on log
+evidence.
 
 | Phase | Work | Done when |
 |-------|------|-----------|
-| 0. Prepare (no tenant) | Attack run sheet for steps 1–5, including what to do if automatic attack disruption disables the account partway (stop, record it as a result, and decide whether to re-run the later steps); investigation checklist per problem (P1–P6); first KQL drafts with tables and fields commented; report and recovery templates; the noise list and the randomiser script; the fake IT call script for step 2; hypothesis log template; list of lab users and mailboxes; the Outlook.com mailbox and VPN ready. | Every step has a planned evidence source, and the run sheet can be followed without the tenant in front of me |
-| 1. Tenant baseline | Start the trial. Create the lab users: the finance user, two colleagues and a break-glass admin account. Record every setting in the baseline table (Settings before and after) with a screenshot. Send test traffic and check the tables and field names the KQL drafts rely on. | Baseline table filled in with the recorded values and screenshots; field names confirmed or the drafts corrected; checks noted in Design notes |
-| 2. Run the attack | Run the randomiser, then follow its schedule: the campaign (link and EICAR attachment), sign-in from a second network, consent grant, inbox rule, fraud and phishing emails, with the noise items mixed in. Colleagues report what they received. | All five steps and the chosen noise ran; the randomiser output is sealed |
-| 3. Review automation, then investigate the gaps | Start from the first alert or user report and the AIR investigation it started. Check each AIR finding against the evidence and approve or reject each pending action, with the reason. Then investigate only what AIR did not cover: the OAuth grant, what was read (P3), the privilege check (P5), and anything it missed. Check and rule out each noise item met on the way. Log every hypothesis. Build the timeline. | Automation review, hypothesis log and walkthrough written; time to detect, AIR time, analyst time and time on dead ends recorded; then the sealed output is opened and compared |
+| 0. Prepare (no tenant) | Attack run sheet for steps 1–5, including what to do if automatic attack disruption disables the account partway (stop, record it as a result, and decide whether to re-run the later steps); investigation checklist per problem (P1–P6); first KQL drafts with tables and fields commented; report and recovery templates; the noise list and the randomiser script; the fake IT call script for step 2; hypothesis log template; list of lab users and mailboxes; the two Outlook.com mailboxes, the link page and the VPN ready. | Every step has a planned evidence source, and the run sheet can be followed without the tenant in front of me |
+| 1. Tenant baseline | Start the trial. Create the lab users: the finance user, two colleagues and a break-glass admin account. Record every setting in the baseline table (Settings before and after) with a screenshot. Send test traffic and check the tables and field names the KQL drafts rely on. The test traffic includes one inbox rule, one user consent and one mailbox read with eM Client, all on a lab account that is not the finance user; the eM Client grant is revoked afterwards and noted in the baseline. | Baseline table filled in with the recorded values and screenshots; field names confirmed or the drafts corrected; checks noted in Design notes |
+| 2. Run the attack | Run the randomiser, then follow its schedule: the campaign (link and EICAR attachment), sign-in from a second network, consent grant, inbox rule, fraud and phishing emails, with the noise items mixed in. Colleagues report what they received. | All five steps and the chosen noise ran; the randomiser output and attacker run log are kept apart from the investigation |
+| 3. Review automation, then investigate the gaps | Start from the first alert or user report and the AIR investigation it started. Check each AIR finding against the evidence and approve or reject each pending action, with the reason. Then investigate only what AIR did not cover: the OAuth grant, what was read (P3), the privilege check (P5), and anything it missed. Check and rule out each noise item met on the way. Log every hypothesis. Build the timeline. | Automation review, hypothesis log and walkthrough written; time to detect, AIR time, analyst time and time on dead ends recorded; then the randomiser output is opened and compared |
 | 4. Contain and recover | The remaining containment in order, beyond what AIR did, then the re-test (P1). Restore hidden mail, write the funds procedure and the notification record. | Re-test shows every attacker foothold rejected; recovery record complete |
 | 5. Harden and train | Make each change in the hardening table and run its re-test against the hardened tenant; one Attack simulation training run copying the real lures. | Every row in the hardening table has a re-test result, including any step it did not stop; simulation results recorded |
 | 6. Report and publish | Post-incident report with the MITRE mapping, metrics and the admin comparison. Add a Results section with the real numbers; update the site page. | Report in the repo; README and site match the real run |
@@ -339,6 +348,14 @@ The plan is a starting point; any of these can change once the lab is running.
 - **Break-glass account.** One cloud-only Global Administrator, created in phase 1 and
   excluded from every Conditional Access policy, so a wrong policy in phase 5 cannot lock
   the tenant. It is not used in the story; its sign-ins are part of the P5 check.
+  Microsoft recommends two or more; one is enough for a one-month lab, and the report
+  states the gap.
+- **My admin account has no licence.** No licence means no mailbox, as the report
+  recommends for admins. If a portal needs a licence in phase 1, one is assigned and
+  noted here.
+- **One phone.** Authenticator for every lab user is on my phone. So the travel noise
+  cannot be ruled out by "the user's own device"; it is told apart by account and
+  sign-in device instead, and the report says so.
 
 ## Design notes
 
@@ -351,9 +368,12 @@ The plan is a starting point; any of these can change once the lab is running.
   attackers do against number matching, by talking the user into approving it, so the
   tenant stays on its defaults and the investigation has to deal with a sign-in where
   MFA succeeded but the sign-in was still malicious.
-- Real uncertainty, not acted-out mistakes. Writing wrong turns into a story I already
-  know would read as staged. Benign noise and a sealed randomiser make the dead ends real,
-  and the hypothesis log shows each one with its evidence. Telling noise from attack is
+- Evidence, not acted-out mistakes. Writing wrong turns into a story I already know
+  would read as staged. The plan first said the randomiser would keep the timing and
+  noise unknown to me; that cannot hold when I run every step, so the claim was dropped.
+  The randomiser takes timing and noise out of my hands, and every step and noise item
+  has to be proved or ruled out from the logs, with the hypothesis log showing each
+  candidate and its evidence. Telling noise from attack is
   most of a SOC analyst's day, so the noise is part of the skill being shown, not filler.
 - Split out of the endpoint project, which dropped the M365 identity and email half
   because it needs a test tenant. This project is that half, done on its own.
@@ -416,3 +436,12 @@ The plan is a starting point; any of these can change once the lab is running.
 - No credential harvesting page. A page that copies the Microsoft sign-in would be
   impersonation even in a lab. The link goes to a harmless page; the investigation
   still has the delivery, the click and the sign-in that follows.
+- `MailItemsAccessed` may not show eM Client's sync. Microsoft documents Sync records
+  only for desktop Outlook on Windows and Mac, and removes duplicate records within an
+  hour, so eM Client may leave only per-message Bind records, or none. Phase 1 tests what
+  it leaves. If there are no Sync records, P3 is answered as everything the app could
+  reach while the grant was active, bounded in time by the app's token activity in the
+  non-interactive sign-ins, and the report says so.
+- The step 4 inbox rules are made in Outlook on the web from the attacker's session, not
+  with PowerShell. A rule made from an admin PowerShell connection would be logged
+  against the admin, and tying each rule to the session that made it is part of P2.

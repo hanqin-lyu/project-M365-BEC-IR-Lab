@@ -61,13 +61,27 @@ targets."
 - Allowing external forwarding to make step 4 work.
 - A credential harvesting page that copies the Microsoft sign-in (impersonation).
 - One Outlook.com mailbox for both attacker and supplier.
+- A "sealed" schedule that keeps the timing and noise unknown to the owner (he runs
+  every step, so it cannot hold).
 - Time-of-day sign-in limits (Conditional Access has no time condition).
 - `[placeholder]` markers in plan files: plan choices are written as decisions, unknown
   results are left out.
 
 【下一步】
-1. Owner reviews and commits README.md, STATUS.md and todo.md.
-2. When the owner says so, open the forks or fresh sessions per todo.md; start with phase 0 (no tenant needed).
+1. Phase 0 sessions reported 2026-11-29; work is on four unmerged branches
+   (claude/phase0-infra-416cee, -attack-4fa7a1, -def-4503db, -report-0f5d54).
+2. Option A chosen 2026-11-29: the owner knows what ran; the randomiser only takes
+   timing and noise out of his hands, and every finding must stand on log evidence.
+   README rewritten (Noise and wrong turns, Phases, Design notes). 2-attack files
+   fixed to match and checked. 3-def restored its README (changes now on main) and
+   aligned checklist.md. 1-infra reporter fix done. Phase 0 session work complete;
+   branches not merged (attack/ stays unmerged until the walkthrough is written).
+   Open for the owner: VPN exit country (distinct from the N1 travel country).
+3. README batch applied on main (uncommitted): app connector baseline row, phase 1
+   test traffic, notification record, colleague-b reports, lab-admin unlicensed, one
+   break-glass, one phone, MailItemsAccessed Sync limit, inbox rules in OWA.
+   Left: name the template files under Deliverables after report/ is merged.
+4. Owner: two Outlook.com lab mailboxes, harmless link page and VPN ready.
 
 【已部署资源清单】
 None. The E5 trial has not been started.

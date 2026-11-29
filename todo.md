@@ -14,17 +14,17 @@ chat until the walkthrough is written.
 ## Mainline – before any fork
 - [x] Confirm the S0 items with the owner (boundary, cost cap, threat model, framework, interview story)
 - [x] Architecture diagram (tenant, users, external mailboxes, VPN, Defender / Entra / Purview)
-- [ ] Owner reviews and commits README.md, STATUS.md and todo.md
+- [x] Owner reviews and commits README.md, STATUS.md and todo.md (a23184b)
 
 ## Phase 0 – Prepare, no tenant
-- [ ] 2-attack: attack run sheet for steps 1–5, including what to do if attack disruption fires
-- [ ] 2-attack: noise list and randomiser script (writes a sealed output)
-- [ ] 2-attack: fake IT call script for step 2
-- [ ] 3-def: investigation checklist per problem (P1–P6)
-- [ ] 3-def: first KQL drafts, tables and fields commented
-- [ ] 3-def: hypothesis log template
-- [ ] 4-report: report, recovery and notification templates
-- [ ] 1-infra: list of lab users and mailboxes (no real addresses in files)
+- [x] 2-attack: attack run sheet for steps 1–5, including what to do if attack disruption fires (branch claude/phase0-attack-4fa7a1, not merged)
+- [x] 2-attack: noise list and randomiser script (writes its output outside the repo) (same branch)
+- [x] 2-attack: fake IT call script for step 2 (branch claude/phase0-attack-4fa7a1, not merged)
+- [x] 3-def: investigation checklist per problem (P1–P6) (branch claude/phase0-def-4503db, not merged)
+- [x] 3-def: first KQL drafts, tables and fields commented (15 drafts, not run; same branch)
+- [x] 3-def: hypothesis log template (same branch)
+- [x] 4-report: report, recovery and notification templates (branch claude/phase0-report-0f5d54, not merged)
+- [x] 1-infra: list of lab users and mailboxes (branch claude/phase0-infra-416cee, not merged)
 - [ ] Owner: two Outlook.com lab mailboxes (attacker, supplier), harmless link page and VPN ready
 
 ## Phase 1 – Tenant baseline (1-infra)
@@ -34,7 +34,7 @@ chat until the walkthrough is written.
 - [ ] Any default that differs from the plan noted in Design notes
 
 ## Phase 2 – Run the attack (2-attack, owner runs)
-- [ ] Randomiser run; output sealed
+- [ ] Randomiser run; output and attacker run log kept apart from the investigation
 - [ ] Steps 1–5 and the chosen noise run on schedule
 - [ ] Colleagues report what they received
 
@@ -43,7 +43,7 @@ chat until the walkthrough is written.
 - [ ] Gaps investigated: OAuth grant, what was read (P3), privilege check (P5), anything AIR missed
 - [ ] Noise items ruled out with evidence; hypothesis log kept
 - [ ] Timeline; time to detect, AIR time, analyst time, time on dead ends
-- [ ] Sealed output opened and compared
+- [ ] Randomiser output opened and compared
 
 ## Phase 4 – Contain and recover (3-def)
 - [ ] Remaining containment in order, then the P1 re-test
