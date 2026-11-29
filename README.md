@@ -23,6 +23,74 @@ Status: planning. Nothing is built yet.
 - It maps to two certifications: the investigation uses SC-200 skills, the containment
   and hardening use SC-300 skills.
 
+## Boundary, cost and threat model
+
+- **Environment.** Only the new E5 trial tenant, the lab users in it (the finance user,
+  two colleagues, my admin account and a break-glass account), two Outlook.com mailboxes
+  made for the lab (attacker and supplier), my VPN and the Authenticator app on my phone for the test user.
+  No other tenant, personal or work account, Azure subscription or real mailbox is touched.
+- **Cost.** Cap A$0. If the trial asks for a card, recurring billing is turned off on the
+  first day. No Azure subscription is needed.
+- **Protect:** the finance user's mailbox, the payments it can set off (supplier bank
+  details) and the mail an attacker could read in it.
+- **Against:** an outside, financially motivated BEC attacker using phishing, a fake IT
+  call to get MFA approved and a legitimate mail client for persistence. No insider
+  access; admins are not the target.
+- **Assumptions:** the tenant is on Microsoft's defaults (security defaults on, no
+  Conditional Access); the victim is a standard account with no admin role; MFA is on but
+  a user can be talked into approving it; Defender XDR with AIR is included in E5; no
+  device is compromised (endpoints belong to the endpoint project).
+- **Frameworks.** MITRE ATT&CK for the attack and the coverage map. Essential Eight for
+  two strategies only: multi-factor authentication (step 2 and the admin comparison's
+  phishing-resistant MFA) and restricting administrative privileges (P5). The other
+  strategies are mostly about Windows endpoints and are not claimed here.
+
+## Architecture
+
+The two external mailboxes, the VPN, eM Client and the phone are mine and made or used
+only for the lab. Numbers are the incident steps.
+
+```mermaid
+flowchart LR
+  subgraph EXT["Outside the tenant (lab only)"]
+    ATK["Attacker mailbox<br/>Outlook.com"]
+    LINK["Phishing link<br/>harmless page, no sign-in form"]
+    VPN["VPN exit abroad<br/>browser + eM Client"]
+    PHONE["Test user's phone<br/>Authenticator"]
+    SUP["Supplier mailbox<br/>Outlook.com"]
+  end
+  subgraph T["E5 trial tenant"]
+    MDO["Defender for Office 365<br/>Safe Links, Safe Attachments, ZAP"]
+    subgraph U["Users and mailboxes"]
+      FIN["Finance user (victim)"]
+      C1["Colleague A"]
+      C2["Colleague B"]
+      ADM["My admin account"]
+      BG["Break-glass account<br/>not used"]
+    end
+    ENTRA["Entra ID<br/>sign-ins, audit, app consent,<br/>security defaults, later CA"]
+    PV["Purview Audit<br/>MailItemsAccessed, content search"]
+    XDR["Defender XDR<br/>alerts, AIR, attack disruption,<br/>advanced hunting"]
+  end
+  ATK -- "1 link + EICAR" --> MDO
+  MDO --> FIN
+  MDO --> C1
+  FIN -. "1 click" .-> LINK
+  VPN -- "2 sign-in, 3 consent" --> ENTRA
+  PHONE -- "2 MFA approved" --> ENTRA
+  VPN -- "3 mailbox sync" --> FIN
+  FIN -- "4 forward, bounces" --> ATK
+  FIN -- "5 bank-details request" --> SUP
+  SUP -- "replies hidden by rule 4" --> FIN
+  FIN -- "5 internal phishing" --> C2
+  C1 -- "Report button" --> XDR
+  C2 -- "Report button" --> XDR
+  MDO -. "email events" .-> XDR
+  ENTRA -. "sign-ins, audit" .-> XDR
+  PV -. "mailbox audit" .-> XDR
+  ADM -- "review, investigate, contain" --> XDR
+```
+
 ## Problems it has to solve
 
 Each part of the investigation and response must serve one of these. Each problem is
@@ -220,7 +288,7 @@ each row in the report; a step the change does not stop is reported as not stopp
 | Restrict user consent | Users can consent for mail clients | User consent off; mail-client policy off; admin consent requests on | The grant in step 3 is what outlived the password reset (P1) | Add the mailbox to eM Client again as the finance user: it should end in an admin request, not a grant |
 | Forwarding set explicitly | Automatic – System-controlled | Off – Forwarding is disabled | Expected to have blocked step 4's forward already, but Microsoft advises an explicit value because Automatic can differ by tenant (P2) | Recreate the forwarding rule: forwarded mail bounces with 5.7.520 |
 | Alert on suspicious inbox rules | Default alert policies only | Check the built-in detections for suspicious inbox rules are on and reach the SOC | The hiding rule in step 4 is not stopped by any setting; it has to be seen | Recreate the hiding rule: an alert should be raised |
-| Move from security defaults to Conditional Access | Security defaults | Microsoft's path for E5 tenants: security defaults off and, in the same change, CA policies for MFA for all users, MFA for admins and blocking legacy authentication | Security defaults cannot be customised, and the location rule below needs CA. The tenant is never left without MFA | Sign in with the password only: MFA is still required, now shown as a CA result in the sign-in log |
+| Move from security defaults to Conditional Access | Security defaults | Microsoft's path for E5 tenants: security defaults off and, in the same change, CA policies for MFA for all users, MFA for admins and blocking legacy authentication; the break-glass account is excluded from every CA policy | Security defaults cannot be customised, and the location rule below needs CA. The tenant is never left without MFA | Sign in with the password only: MFA is still required, now shown as a CA result in the sign-in log |
 | Authenticator prompt context and reporting | Prompt shows only the number | Location and app name shown in the prompt; report suspicious activity on | In step 2 the user approved a prompt with nothing showing it came from another country | Repeat the sign-in through the VPN: the prompt shows the foreign location, and the user reports it instead of approving |
 | Conditional Access: location | Sign-in allowed from any country | Named location for Australia; sign-ins from other countries are blocked; a travel group can be excluded for a set period | The sign-in in step 2 came from another country | Sign in again through the VPN exit abroad: blocked, with the CA result in the sign-in log |
 | Standard preset security policy | Built-in protection only | Standard preset policy for all users | Stricter phishing thresholds and Safe Links for the lures in step 1 | Send the same lures again and compare the verdicts |
@@ -244,7 +312,7 @@ phase 3 is written.
 | Phase | Work | Done when |
 |-------|------|-----------|
 | 0. Prepare (no tenant) | Attack run sheet for steps 1–5, including what to do if automatic attack disruption disables the account partway (stop, record it as a result, and decide whether to re-run the later steps); investigation checklist per problem (P1–P6); first KQL drafts with tables and fields commented; report and recovery templates; the noise list and the randomiser script; the fake IT call script for step 2; hypothesis log template; list of lab users and mailboxes; the Outlook.com mailbox and VPN ready. | Every step has a planned evidence source, and the run sheet can be followed without the tenant in front of me |
-| 1. Tenant baseline | Start the trial. Create the lab users: the finance user and two colleagues. Record every setting in the baseline table (Settings before and after) with a screenshot. Send test traffic and check the tables and field names the KQL drafts rely on. | Baseline table filled in with the recorded values and screenshots; field names confirmed or the drafts corrected; checks noted in Design notes |
+| 1. Tenant baseline | Start the trial. Create the lab users: the finance user, two colleagues and a break-glass admin account. Record every setting in the baseline table (Settings before and after) with a screenshot. Send test traffic and check the tables and field names the KQL drafts rely on. | Baseline table filled in with the recorded values and screenshots; field names confirmed or the drafts corrected; checks noted in Design notes |
 | 2. Run the attack | Run the randomiser, then follow its schedule: the campaign (link and EICAR attachment), sign-in from a second network, consent grant, inbox rule, fraud and phishing emails, with the noise items mixed in. Colleagues report what they received. | All five steps and the chosen noise ran; the randomiser output is sealed |
 | 3. Review automation, then investigate the gaps | Start from the first alert or user report and the AIR investigation it started. Check each AIR finding against the evidence and approve or reject each pending action, with the reason. Then investigate only what AIR did not cover: the OAuth grant, what was read (P3), the privilege check (P5), and anything it missed. Check and rule out each noise item met on the way. Log every hypothesis. Build the timeline. | Automation review, hypothesis log and walkthrough written; time to detect, AIR time, analyst time and time on dead ends recorded; then the sealed output is opened and compared |
 | 4. Contain and recover | The remaining containment in order, beyond what AIR did, then the re-test (P1). Restore hidden mail, write the funds procedure and the notification record. | Re-test shows every attacker foothold rejected; recovery record complete |
@@ -258,11 +326,19 @@ admin account.
 
 The plan is a starting point; any of these can change once the lab is running.
 
-- **The external mailbox.** A free Outlook.com mailbox made for the lab is the target
-  of the forwarding rule (step 4) and plays the "supplier" (step 5). No real third party
-  receives anything.
+- **The external mailboxes.** Two free Outlook.com mailboxes made for the lab. The
+  attacker mailbox sends the step 1 campaign and is the target of the forwarding rule
+  (step 4). The supplier mailbox plays the "supplier" (step 5) and sends the normal
+  invoice noise. No real third party receives anything.
+- **The phishing link.** It points to a harmless static page I host for free (for
+  example GitHub Pages), with no sign-in form. The lab does not build a credential
+  harvesting page; the password is taken as stolen, and the report says so. The click
+  is still recorded by Safe Links.
 - **The second network for step 2.** The attacker signs in through a VPN exit in another
   country.
+- **Break-glass account.** One cloud-only Global Administrator, created in phase 1 and
+  excluded from every Conditional Access policy, so a wrong policy in phase 5 cannot lock
+  the tenant. It is not used in the story; its sign-ins are part of the P5 check.
 
 ## Design notes
 
@@ -331,3 +407,12 @@ The plan is a starting point; any of these can change once the lab is running.
   short trial, and may not even see eM Client if it does not use the Graph API. Most
   small Australian organisations do not collect them either. The report notes them as
   an extra source for organisations that already do.
+- A break-glass account was added before any Conditional Access work. Phase 5 replaces
+  security defaults with CA policies, including a country block; without an excluded
+  emergency account, one wrong policy could lock me out of the trial tenant.
+- Two external mailboxes, not one. If the supplier mailbox also sent the phishing and
+  received the forward, the supplier would look like the attacker and the "normal
+  invoice" noise could not be ruled out cleanly. The attacker gets its own mailbox.
+- No credential harvesting page. A page that copies the Microsoft sign-in would be
+  impersonation even in a lab. The link goes to a harmless page; the investigation
+  still has the delivery, the click and the sign-in that follows.
