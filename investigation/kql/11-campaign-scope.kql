@@ -1,12 +1,14 @@
 // Q: Who received the step 1 campaign, what verdict did each copy get, was it delivered, and where is it now?
 // Serves: step 1 campaign scoping (link to the finance user, EICAR attachment to a colleague, ZAP).
-// STATUS: DRAFT. Check against real data in phase 1.
+// STATUS: DRAFT. Checked against the phase 1 test mails.
 //
 // Tables and fields:
 //   EmailEvents: Timestamp, NetworkMessageId, SenderFromAddress, SenderMailFromAddress, SenderIPv4,
 //     RecipientEmailAddress, Subject, EmailClusterId, DeliveryAction, DeliveryLocation,
 //     LatestDeliveryLocation, LatestDeliveryAction, ThreatTypes, ThreatNames, DetectionMethods,
-//     OriginalThreatTypes, EmailActionPolicy, UrlCount, AttachmentCount, AuthenticationDetails
+//     OriginalThreatTypes, EmailActionPolicy, UrlCount, AttachmentCount, AuthenticationDetails,
+//     EmailDirection, ConfidenceLevel, OrgLevelAction, OrgLevelPolicy, UserLevelAction, UserLevelPolicy,
+//     SenderIPv6
 //   EmailAttachmentInfo: NetworkMessageId, FileName, FileType, SHA256, ThreatTypes, ThreatNames, DetectionMethods
 //   EmailUrlInfo: NetworkMessageId, Url, UrlDomain
 //   EmailPostDeliveryEvents: NetworkMessageId, RecipientEmailAddress, ActionType, Action, ActionResult, Timestamp
@@ -15,22 +17,47 @@
 //       https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailurlinfo-table
 //       https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailpostdeliveryevents-table
 //
-let CampaignSender = "";   // from the first alert or user report
-let WindowStart    = datetime(null);
-let WindowEnd      = datetime(null);
+// Set CampaignSender (from the first alert or user report) or SubjectPrefix.
+// Phase 1: the test mails by subject, so no address goes into the file.
+let CampaignSender = "";
+let SubjectPrefix  = "Lab test";
+let WindowStart    = datetime(2026-11-30);
+let WindowEnd      = datetime(2026-12-01);
 EmailEvents
 | where Timestamp between (WindowStart .. WindowEnd)
-| where SenderFromAddress =~ CampaignSender or SenderMailFromAddress =~ CampaignSender
+| where (isnotempty(CampaignSender)
+         and (SenderFromAddress =~ CampaignSender or SenderMailFromAddress =~ CampaignSender))
+     or (isnotempty(SubjectPrefix) and Subject startswith SubjectPrefix)
 | join kind=leftouter (EmailAttachmentInfo
       | summarize Files = make_set(FileName), FileThreats = make_set(ThreatNames) by NetworkMessageId) on NetworkMessageId
 | join kind=leftouter (EmailUrlInfo | summarize Urls = make_set(Url) by NetworkMessageId) on NetworkMessageId
 | join kind=leftouter (EmailPostDeliveryEvents
       | summarize PostActions = make_set(strcat(ActionType, ": ", Action, " -> ", ActionResult))
         by NetworkMessageId, RecipientEmailAddress) on NetworkMessageId, RecipientEmailAddress
-| project Timestamp, RecipientEmailAddress, Subject, EmailClusterId, SenderIPv4, AuthenticationDetails,
+| project Timestamp, RecipientEmailAddress, Subject, EmailDirection, EmailClusterId, SenderIPv4, SenderIPv6,
+          AuthenticationDetails, ConfidenceLevel, OrgLevelAction, OrgLevelPolicy,
+          UserLevelAction, UserLevelPolicy,
           DeliveryAction, DeliveryLocation, LatestDeliveryLocation, LatestDeliveryAction,
           ThreatTypes, ThreatNames, DetectionMethods, OriginalThreatTypes, EmailActionPolicy,
-          Files, FileThreats, Urls, PostActions
+          UrlCount, AttachmentCount, Files, FileThreats, Urls, PostActions
 | order by RecipientEmailAddress asc, Timestamp asc
+// Phase 1 check (6 test mails):
+// - EmailDirection values: Inbound, Outbound, Intra-org.
+// - A spam verdict shows as ThreatTypes "Spam", DetectionMethods {"Spam":["Advanced filter"]},
+//   EmailActionPolicy "Antispam", DeliveryAction "Junked", DeliveryLocation "Junk folder".
+// - A safe sender wins over the verdict: ThreatTypes still "Spam", but UserLevelAction "Allow",
+//   UserLevelPolicy "Sender address list (Safe sender / Blocked sender)", delivered to Inbox.
+// - Urls lists a URL written as plain text too (not only hyperlinks).
+// - LatestDeliveryLocation does not follow user or inbox-rule moves (see 08). PostActions stays
+//   empty for them: EmailPostDeliveryEvents holds system and admin actions, not user moves.
+// - Sender IP depends on how the mail was sent:
+//   inbound from Outlook.com: SenderIPv4 empty, SenderIPv6 a Microsoft relay, not the sender;
+//   sent from Outlook on the web (intra-org and outbound): SenderIPv6 is the client's public IP,
+//     the same IP as the user's sign-ins;
+//   sent from eM Client (Graph): SenderIPv4 a Microsoft address, no client IP.
+//   So mail the attacker sends through the OAuth app does not carry the attacker's IP here;
+//   tie it to the attacker through the app's sign-ins (04) instead.
+// - UrlCount and AttachmentCount match the message (T1 had no attachment by mistake).
+//   EmailAttachmentInfo records a plain .txt attachment (T1c: AttachmentCount 1, Files filled).
 // Compare with the AIR email cluster: same recipients and counts? The report uses the verdict
 // Defender shows for the EICAR file, whatever it is.

@@ -14,8 +14,10 @@
 // Not confirmed: every ActionType string below as it appears in CloudAppEvents; "has" is used to
 // tolerate the trailing full stop. New-TransportRule / Set-TransportRule names are Exchange cmdlet names.
 //
-let WindowStart = datetime(null);
-let WindowEnd   = datetime(null);
+// Phase 1: the test day (UTC). Expected hits: the eM Client consent (T4, user consent, not admin)
+// and the owner's own setup work that day (connector, PIM), which is noise to explain.
+let WindowStart = datetime(2026-11-30);
+let WindowEnd   = datetime(2026-12-01);
 // Part A: privileged changes by anyone.
 CloudAppEvents
 | where Timestamp between (WindowStart .. WindowEnd)
@@ -28,20 +30,31 @@ CloudAppEvents
         "Set-Mailbox", "Add-MailboxPermission", "Add-RecipientPermission",
         "Set-OwaMailboxPolicy", "New-InboundConnector", "New-OutboundConnector",
         "Set-Domain", "Set domain authentication", "Update conditional access policy")
-| extend AdminConsent = tostring(RawEventData.ModifiedProperties) has "IsAdminConsent"
-                        and tostring(RawEventData.ModifiedProperties) has "True"
+| mv-apply P = RawEventData.ModifiedProperties on (
+      summarize AdminConsent = take_anyif(tostring(P.NewValue), tostring(P.Name) == "ConsentContext.IsAdminConsent"))
 | project Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, CountryCode,
           IsAdminOperation, ObjectName, AdminConsent, ActivityObjects, RawEventData
 | order by Timestamp asc
+// Phase 1 check: one row, the eM Client consent (AdminConsent "False", IsAdminOperation 0).
+// None of the owner's role and PIM set-up from the same morning came back: CloudAppEvents has no
+// rows from before the Microsoft 365 connector was connected that afternoon (no backfill). So the
+// connector must be connected well before the attack, and the role checks below are also read in
+// the portal. The ActionType strings for role changes are still not confirmed.
 
 // Part B: break-glass account sign-ins (README: its sign-ins are part of the P5 check). Run it on its own.
-let WindowStart   = datetime(null);
-let WindowEnd     = datetime(null);
-let BreakGlassUpn = "";
+let WindowStart   = datetime(2026-11-30);
+let WindowEnd     = datetime(2026-12-01);
+let BreakGlassUser = "breakglass";    // UPN prefix, checked in phase 1 (01 output)
 EntraIdSignInEvents
 | where Timestamp between (WindowStart .. WindowEnd)
-| where AccountUpn =~ BreakGlassUpn
-| project Timestamp, AccountUpn, IPAddress, Country, ErrorCode, Application
+| where AccountUpn startswith strcat(BreakGlassUser, "@")
+| summarize SignIns = count(), Failed = countif(ErrorCode != 0), Apps = make_set(Application, 10),
+            First = min(Timestamp), Last = max(Timestamp)
+    by bin(Timestamp, 1h), Country, IPAddress
+| order by Timestamp asc
+// Phase 1 check: about 1,800 sign-ins on the set-up day, almost all the owner's own (one IP,
+// own country), plus the three rows from two other countries seen in 01. In the incident window
+// the expected answer is zero rows.
 // Also check in the portal, as of the end of the window: Entra > Roles and admins (assignments for the
 // victim), Enterprise apps > the consented app > Permissions (admin consent tab empty?), Exchange admin
 // center > Mail flow > Rules, and the victim mailbox's forwarding setting.

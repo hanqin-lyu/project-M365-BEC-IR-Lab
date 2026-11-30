@@ -1,28 +1,34 @@
 // Q: When and from where did a consented app get tokens for the user, and did that stop after revocation?
 // Serves: P1 (app access survives the password reset until the grant is revoked; re-test fails afterwards).
-// STATUS: DRAFT. Check against real data in phase 1.
+// STATUS: DRAFT. Checked against eM Client on the phase 1 test day.
 //
 // Tables and fields:
 //   EntraIdSignInEvents: Timestamp, AccountUpn, Application, ApplicationId, ResourceDisplayName,
 //     ResourceId, LogonType, IPAddress, Country, ErrorCode, ClientAppUsed, UserAgent, SessionId,
 //     UniqueTokenId, LastPasswordChangeTimestamp
 // Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-entraidsigninevents-table
-// Not confirmed: whether eM Client token refreshes carry eM Client's ApplicationId, and the
-// LogonType value for non-interactive sign-ins. Find the app ID first from 03-consent-grants.kql.
+// Confirmed in phase 1 (see 02): eM Client token refreshes carry eM Client's own ApplicationId,
+// and LogonType is ["interactiveUser"] or ["nonInteractiveUser"]. Take the app ID from 03.
 //
-let VictimUpn   = "";
-let AppId       = "";   // the consented app's ID from 03; leave empty to see all apps
-let WindowStart = datetime(null);
-let WindowEnd   = datetime(null);
+// VictimUser is the part of the UPN before "@", so no domain goes into the file.
+// Phase 1 values: colleague-a, eM Client's app ID, the test day (UTC).
+let VictimUser  = "colleague.a";
+let AppId       = "e9a7fea1-1cc0-4cd9-a31b-9137ca5deedd";   // from 03; empty = all apps
+let WindowStart = datetime(2026-11-30);
+let WindowEnd   = datetime(2026-12-01);
 EntraIdSignInEvents
 | where Timestamp between (WindowStart .. WindowEnd)
-| where AccountUpn =~ VictimUpn
+| where AccountUpn startswith strcat(VictimUser, "@")
 | where isempty(AppId) or ApplicationId == AppId
 | summarize First = min(Timestamp), Last = max(Timestamp), Count = count(),
             Ips = make_set(IPAddress), Countries = make_set(Country),
             Errors = make_set(ErrorCode), LogonTypes = make_set(LogonType)
          by AccountUpn, Application, ApplicationId, ResourceDisplayName, bin(Timestamp, 1h)
 | order by Timestamp asc
+// Phase 1 check (eM Client, one afternoon): 5 rows in 3 hourly bins. Hour of consent: 65001
+// failure, interactive success, first refresh. Then one nonInteractiveUser refresh about every
+// 1 to 1.5 hours while the client ran (no row in some hours), same IP, ErrorCode 0. An empty
+// hour does not mean access stopped; look at the next refresh.
 // Reading it: put the containment times (revoke sessions, password reset, grant revoked) on the
 // same timeline. Expected pattern to test, not assume: successes continue after the reset and
 // change to an error code after the grant is revoked.

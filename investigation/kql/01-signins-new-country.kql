@@ -10,9 +10,10 @@
 // Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-entraidsigninevents-table
 //
 // Set before running. BaselineStart..WindowStart is "normal"; WindowStart..WindowEnd is the incident window.
-let BaselineStart = datetime(null);
-let WindowStart   = datetime(null);
-let WindowEnd     = datetime(null);
+// Phase 1: baseline = everything since the tenant was set up; window = the test day (UTC).
+let BaselineStart = datetime(2026-11-01);
+let WindowStart   = datetime(2026-11-30);
+let WindowEnd     = datetime(2026-12-01);
 let Baseline =
     EntraIdSignInEvents
     | where Timestamp between (BaselineStart .. WindowStart)
@@ -27,6 +28,17 @@ EntraIdSignInEvents
           DeviceName, EntraIdDeviceId, IsManaged, RiskLevelDuringSignIn, RiskEventTypes,
           ConditionalAccessStatus, SessionId, CorrelationId
 | order by AccountUpn asc, Timestamp asc
+// Phase 1 check: the tenant was set up on the test day. Only the break-glass account signed in
+// before WindowStart (from the owner's own country); every other user had no baseline and came
+// back in full (about 1,100 rows), because users with no baseline are always listed
+// (isempty(KnownCountries)). For break-glass only its rows from two other countries came back,
+// out of about 1,800 that day, so the baseline logic works. For step 2, the baseline must cover days of normal use
+// before the attack, or the new-country rows drown in everything else.
+// Also seen: the break-glass account had failed (500301), single-factor sign-ins from two other
+// countries with no user agent, app "Office365 Shell WCSS-Server", during the owner's own set-up
+// session, a few minutes after an interrupted interactive break-glass sign-in from the owner's
+// own country. They are not in the Entra sign-in log (interactive or non-interactive tab), only
+// here. Cause not known; read as noise from the set-up session, but recorded, not dropped.
 // Reading it: a new country alone is not compromise. For each hit, check device
 // (EntraIdDeviceId / IsManaged = the user's known laptop?), MFA, and what the session did next
 // (15-session-activity.kql). That is how the travel noise is ruled out.

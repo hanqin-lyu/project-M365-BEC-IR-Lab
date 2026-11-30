@@ -1,6 +1,6 @@
 // Q: What did every sign-in from one IP (or for one user) look like: result, MFA, app, device?
 // Serves: step 2 detail; P1 re-test (attempts after containment should fail with an error code).
-// STATUS: DRAFT. Check against real data in phase 1.
+// STATUS: DRAFT. Checked against colleague-a's sign-ins on the phase 1 test day.
 //
 // Tables and fields:
 //   EntraIdSignInEvents: Timestamp, AccountUpn, IPAddress, Country, City, ErrorCode,
@@ -11,14 +11,16 @@
 // Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-entraidsigninevents-table
 // Error code lookup: https://aka.ms/AADsigninsErrorCodes (linked from the table doc)
 //
-let SuspectIp   = "";   // set one of these two
-let SuspectUpn  = "";
-let WindowStart = datetime(null);
-let WindowEnd   = datetime(null);
+// Set one of SuspectIp or SuspectUser. SuspectUser is the part of the UPN before "@",
+// so no domain goes into the file. Window: the phase 1 test day (UTC).
+let SuspectIp   = "";
+let SuspectUser = "colleague.a";
+let WindowStart = datetime(2026-11-30);
+let WindowEnd   = datetime(2026-12-01);
 EntraIdSignInEvents
 | where Timestamp between (WindowStart .. WindowEnd)
 | where (isnotempty(SuspectIp) and IPAddress == SuspectIp)
-     or (isnotempty(SuspectUpn) and AccountUpn =~ SuspectUpn)
+     or (isnotempty(SuspectUser) and AccountUpn startswith strcat(SuspectUser, "@"))
 | project Timestamp, AccountUpn, IPAddress, Country, City, ErrorCode,
           AuthenticationRequirement, AuthenticationProcessingDetails,
           Application, ApplicationId, ResourceDisplayName, ResourceId, LogonType,
@@ -26,4 +28,16 @@ EntraIdSignInEvents
           ConditionalAccessStatus, ConditionalAccessPolicies,
           RiskLevelDuringSignIn, RiskState, SessionId, UniqueTokenId, LastPasswordChangeTimestamp
 | order by Timestamp asc
-// Note: LogonType values that mark non-interactive sign-ins are not listed in the docs; read them here.
+// Phase 1 check (96 rows, one user, one day):
+// - LogonType is a JSON array string: ["interactiveUser"] or ["nonInteractiveUser"].
+// - eM Client shows as its own app: Application "eM Client", ApplicationId
+//   e9a7fea1-1cc0-4cd9-a31b-9137ca5deedd, ResourceDisplayName "Microsoft Graph",
+//   ClientAppUsed "Mobile Apps and Desktop clients". Order seen: interactive sign-in
+//   failed with 65001 (consent needed), consent, interactive success at the consent
+//   second, then nonInteractiveUser token refreshes for hours.
+// - Outlook on the web: "One Outlook Web" (interactive) plus many nonInteractiveUser rows
+//   for background resources (Graph, OfficeHome, People Cards and others). Noise, not
+//   separate sign-ins by the user.
+// - ErrorCode 50126 = wrong user name or password. ConditionalAccessStatus 2 = not
+//   applied (no policies). AuthenticationRequirement was singleFactorAuthentication on
+//   every row. AuthenticationProcessingDetails is filled. DeviceName and risk columns empty.

@@ -9,16 +9,31 @@
 // Docs: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-alertinfo-table
 //       https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-alertevidence-table
 //
-let WindowStart = datetime(null);
-let WindowEnd   = datetime(null);
+// Phase 1: the test day (UTC). Whatever fired on the test traffic shows what automation sees.
+let WindowStart = datetime(2026-11-30);
+let WindowEnd   = datetime(2026-12-01);
 AlertInfo
 | where Timestamp between (WindowStart .. WindowEnd)
 | join kind=leftouter (AlertEvidence
-      | summarize Entities = make_set(strcat(EntityType, "|", EvidenceRole, "|",
-                    coalesce(AccountUpn, NetworkMessageId, RemoteIP, RemoteUrl, OAuthApplicationId, FileName)))
+      | extend Value = case(
+            EntityType == "MailMessage", coalesce(EmailSubject, NetworkMessageId),
+            EntityType == "Ip",          RemoteIP,
+            EntityType == "Url",         RemoteUrl,
+            EntityType == "OAuthApplication", coalesce(Application, OAuthApplicationId),
+            EntityType == "File",        coalesce(FileName, SHA1),
+            coalesce(AccountUpn, NetworkMessageId, RemoteIP, RemoteUrl, OAuthApplicationId, FileName))
+      | summarize Entities = make_set(strcat(EntityType, "|", EvidenceRole, "|", Value))
         by AlertId) on AlertId
 | project Timestamp, AlertId, Title, Category, Severity, ServiceSource, DetectionSource,
           AttackTechniques, Entities
 | order by Timestamp asc
+// Phase 1 check: one alert on the test day, "Email reported by user as not junk" (Defender for
+// Office 365, Low, InitialAccess), from colleague-a's not-junk report on T1. Nothing for the
+// spam verdict, the inbox rule, the eM Client consent or the mail sent from it. Its Ip evidence
+// was 255.255.255.255 (no real IP). Each entity is shown by type (subject for a mail, not the UPN).
+// It was resolved, and its case closed, by a built-in alert tuning rule ("Resolve alert" for
+// every "Email reported by user as not junk", created by Microsoft), not by AIR and not by the
+// owner. The case's Activities do not show the close. So a resolved alert here may never have
+// been investigated: check the built-in tuning rules before reading alert status as an outcome.
 // AIR investigations, their pending and completed actions, and attack disruption actions are read in
 // the portal (Incident > Investigations; Action center > Pending / History), not here.

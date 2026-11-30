@@ -68,9 +68,10 @@ record (AuditData):
 
 ## Not confirmed from docs (check first in phase 1)
 
-1. **`ActionType` strings in `CloudAppEvents` for Entra events.** The docs show the
-   full-stop form for role and group events. For consent, the queries use `has
-   "Consent to application"` so the full stop does not matter; confirm the real string.
+1. **`ActionType` strings in `CloudAppEvents` for Entra events.** Confirmed for consent
+   (phase 1, one user consent to eM Client): `Consent to application.` with the full
+   stop. `OAuthAppId` is filled; `IPAddress` is empty. Role and PIM events: not seen in
+   `CloudAppEvents` on the test day yet (see 12).
 2. **`RawEventData` mirrors AuditData.** The `MailItemsAccessed` sample relies on it; the
    inbox-rule fields (`Parameters`, `SessionId`, `ClientIP`) are assumed to follow the
    same shape.
@@ -82,10 +83,11 @@ record (AuditData):
 5. **Sync records for eM Client.** Docs say Sync is recorded only for desktop Outlook on
    Windows or Mac. eM Client may leave only Bind records, or neither. This decides how P3
    can be answered (see checklist, P3).
-6. **`EntraIdSignInEvents.LogonType` values.** Docs do not list the value that marks a
-   non-interactive sign-in. Query 04 does not filter on it; it shows the column.
-7. **`EntraIdSignInEvents.ApplicationId` for eM Client.** Whether the token refresh
-   carries eM Client's app ID or a resource ID only. Query 04 shows both.
+6. **`EntraIdSignInEvents.LogonType` values.** Confirmed in phase 1: a JSON array
+   string, `["interactiveUser"]` or `["nonInteractiveUser"]` (see 02).
+7. **`EntraIdSignInEvents.ApplicationId` for eM Client.** Confirmed in phase 1: the token
+   refreshes carry eM Client's own app ID (`e9a7fea1-1cc0-4cd9-a31b-9137ca5deedd`), with
+   Microsoft Graph as the resource (see 02).
 8. **Bounced forwards in `EmailEvents`.** Whether a forward blocked by the outbound
    policy (NDR 5.7.520) shows up in `EmailEvents` and with which `DeliveryAction`.
    Message trace is the main source; query 07 is a cross-check.

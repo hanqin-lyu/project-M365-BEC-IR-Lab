@@ -9,13 +9,17 @@
 // Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-urlclickevents-table
 // Note from the doc: clicks from Drafts or Sent Items may not join to EmailEvents on NetworkMessageId.
 //
-let SenderOfInterest = "";   // victim UPN for internal phishing, or attacker address for step 1
-let WindowStart      = datetime(null);
-let WindowEnd        = datetime(null);
+// Set SenderOfInterest (victim UPN for internal phishing, attacker address for step 1)
+// or SubjectPrefix. Phase 1: the test mails by subject, so no address goes into the file.
+let SenderOfInterest = "";
+let SubjectPrefix    = "Lab test";
+let WindowStart      = datetime(2026-11-30);
+let WindowEnd        = datetime(2026-12-01);
 let Msgs =
     EmailEvents
     | where Timestamp between (WindowStart .. WindowEnd)
-    | where SenderFromAddress =~ SenderOfInterest
+    | where (isnotempty(SenderOfInterest) and SenderFromAddress =~ SenderOfInterest)
+         or (isnotempty(SubjectPrefix) and Subject startswith SubjectPrefix)
     | distinct NetworkMessageId, Subject, SenderFromAddress;
 UrlClickEvents
 | where Timestamp between (WindowStart .. WindowEnd)
@@ -23,4 +27,10 @@ UrlClickEvents
 | project Timestamp, AccountUpn, Subject, Url, UrlChain, ActionType, IsClickedThrough, ThreatTypes,
           DetectionMethods, IPAddress, Workload, AppName, NetworkMessageId, ReportId
 | order by Timestamp asc
+// Phase 1 check: no row, and no UrlClickEvents row at all on the test day, for one click in
+// Outlook on the web on a link from an external sender (T1b). Likely cause, from the docs: the
+// Built-in protection preset does not rewrite URLs (DisableURLRewrite $true) and checks them
+// through the Safe Links API at click time; such clicks may not be recorded here. Recheck
+// once a day later to rule out delay. If still empty, step 1's click has to be shown another
+// way (the sign-in that follows it, 01/02), and the report says the click left no record.
 // Everyone who clicked gets a sign-in check (01/02 with their UPN), per the README's recovery checks.

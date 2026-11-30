@@ -1,24 +1,32 @@
 // Q: Which inbound messages from a given sender reached the victim after the hiding rule was made,
 // and where are they now?
 // Serves: P2 (the hidden replies are found), Recovery (mail: each is restored or accounted for).
-// STATUS: DRAFT. Check against real data in phase 1.
+// STATUS: DRAFT. Location columns checked against the phase 1 test mails (via 11).
 //
 // Tables and fields:
 //   EmailEvents: Timestamp, NetworkMessageId, InternetMessageId, SenderFromAddress, RecipientEmailAddress,
-//     Subject, DeliveryAction, DeliveryLocation, LatestDeliveryLocation, LatestDeliveryAction
+//     Subject, EmailDirection, DeliveryAction, DeliveryLocation, LatestDeliveryLocation, LatestDeliveryAction
 // Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailevents-table
 // Note: an inbox rule moves mail after delivery, so DeliveryLocation may still say Inbox/Folder.
-// LatestDeliveryLocation may or may not reflect a rule move; not confirmed. The folder is proved
-// from Purview content search, not from this query.
+// Phase 1 check (query 11 on the test mails): LatestDeliveryLocation does NOT reflect a rule
+// move or a user move. T3 (moved by the rule on arrival) and T1b (moved by a manual rule run)
+// still say "Inbox/folder"; T1 (moved by the user from Junk, then by the rule) still says
+// "Junk folder". This query finds which mails arrived after the rule; the folder they are in is
+// proved from Purview content search (or MailItemsAccessed / the mailbox), not from here.
 //
-let VictimUpn     = "";
-let RuleSender    = "";   // the From / condition in the hiding rule, from 06-inbox-rules.kql
-let RuleCreatedAt = datetime(null);
-let WindowEnd     = datetime(null);
+// Set RuleSender (from 06-inbox-rules.kql) or SubjectPrefix, and RuleCreatedAt (from 05/06).
+// Phase 1: the test mails by subject, so no address goes into the file.
+let VictimUser    = "colleague.a";   // UPN prefix, matched with startswith
+let RuleSender    = "";              // the From / condition in the hiding rule
+let SubjectPrefix = "Lab test";
+let RuleCreatedAt = datetime(2026-11-30);
+let WindowEnd     = datetime(2026-12-01);
 EmailEvents
 | where Timestamp between (RuleCreatedAt .. WindowEnd)
-| where RecipientEmailAddress =~ VictimUpn
-| where SenderFromAddress =~ RuleSender
+| where RecipientEmailAddress startswith strcat(VictimUser, "@")
+| where EmailDirection == "Inbound"
+| where (isnotempty(RuleSender) and SenderFromAddress =~ RuleSender)
+     or (isnotempty(SubjectPrefix) and Subject startswith SubjectPrefix)
 | project Timestamp, NetworkMessageId, InternetMessageId, SenderFromAddress, Subject,
           DeliveryAction, DeliveryLocation, LatestDeliveryLocation, LatestDeliveryAction
 | order by Timestamp asc
