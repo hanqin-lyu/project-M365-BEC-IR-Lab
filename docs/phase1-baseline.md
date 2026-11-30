@@ -107,8 +107,8 @@ it shows at its first activation. Screenshot `p1-pim-<role>.png`.
 
 ## Then
 
-- Test traffic and field checks (README phase 1, third item) need 3-def's KQL drafts.
-  1-infra writes that step once the drafts are handed over.
+- Test traffic and field checks (README phase 1, third item):
+  [phase1-test-traffic.md](phase1-test-traffic.md).
 - Any recorded value that differs from the expected one is noted in Design notes,
   and the story is adjusted if it has to be.
 
