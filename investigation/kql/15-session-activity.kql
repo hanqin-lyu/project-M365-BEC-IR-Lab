@@ -32,8 +32,27 @@ CloudAppEvents
 | order by Timestamp asc
 // ClientIP in Exchange admin records carries a port suffix (06), so it is stripped above.
 // Phase 1 check (T8 session, by SessionId): 7 rows, 10:22 to 10:27. MailItemsAccessed (Bind) x3,
-// New-InboxRule, Create (draft), Send, Set-InboxRule. So OWA mail reads carry the SessionId, unlike
-// the REST/Graph reads in 05. All rows have OAuthAppId = the OWA app and the user's IP, country
-// and ISP. AccountDisplayName is the OWA app ID on mailbox rows and the user on rule rows; UserAgent
+// New-InboxRule, Create (draft), Send, Set-InboxRule. Delegated mail reads (OWA, and eM Client via
+// Graph, see 05) carry the SessionId; only app-only reads by Microsoft background apps do not.
+// All rows have OAuthAppId = the OWA app and the user's IP, country and ISP. AccountDisplayName is the OWA app ID on mailbox rows and the user on rule rows; UserAgent
 // and Mailbox are only on mailbox rows. MipLabel rows and a later calendar setting change were not
 // in this session. The rule deletion (13:15 local) had not arrived when this ran.
+
+// Part B: the sign-ins behind one session. Run it on its own.
+// Tables and fields: EntraIdSignInEvents: Timestamp, SessionId, Application, ApplicationId, IPAddress,
+//   Country, ErrorCode
+let SuspectSession = "00ac748a-f25d-c904-22a4-5d1ef6304b14";   // colleague-a's browser session, test day
+let WindowStart    = datetime(2026-11-30);
+let WindowEnd      = datetime(2026-12-02);
+EntraIdSignInEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where SessionId == SuspectSession
+| project Timestamp, Application, ApplicationId, IPAddress, Country, ErrorCode, SessionId
+| order by Timestamp asc
+// Phase 1 check: the Exchange SessionId (= AppAccessContext.AADSessionId, see 05) is the Entra
+// sign-in SessionId. It is the browser's sign-in session, not one per app: the test-day OWA
+// sign-in started it, and eM Client's sign-ins in the same browser joined it (first ErrorCode 65001,
+// consent not yet given, then 0 after consent), followed by its token refreshes about every
+// 80-90 minutes for days, from the user's changing IPv6 addresses. So one SessionId ties the
+// interactive sign-in, the consent (persistence) and the app's later mail reads and sends together.
+// A new browser sign-in gets a new SessionId (the T8 session on day 8 is a different one).

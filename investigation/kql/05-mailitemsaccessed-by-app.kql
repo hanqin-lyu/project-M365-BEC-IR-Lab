@@ -5,7 +5,8 @@
 // Tables and fields:
 //   CloudAppEvents: Timestamp, ActionType ("MailItemsAccessed"), AccountObjectId, AccountDisplayName,
 //     IPAddress, CountryCode, UserAgent, OAuthAppId,
-//     RawEventData: ClientAppId, AppId, ClientIPAddress, ClientInfoString, MailboxOwnerUPN,
+//     RawEventData: ClientAppId, AppId, ClientIPAddress, ClientInfoString, MailboxOwnerUPN, SessionId,
+//                   ActorInfoString, AppAccessContext.AADSessionId, AppAccessContext.UniqueTokenId,
 //                   OperationCount, OperationProperties, Folders[].Path, Folders[].FolderItems[].InternetMessageId
 //   EmailEvents: InternetMessageId, NetworkMessageId, Subject, SenderFromAddress, RecipientEmailAddress, Timestamp
 // Docs: https://learn.microsoft.com/en-us/defender-cloud-apps/ops-guide/ops-guide-ad-hoc (sample query this is based on)
@@ -15,8 +16,7 @@
 // ClientIPAddress, not ClientIP; AppId and ClientAppId are both filled; OperationProperties is
 // [{"Name":"MailAccessType","Value":"Bind"}]; Folders[].Path is the real folder ("\lab test" for
 // T3 after the rule moved it) and FolderItems[].InternetMessageId joins to EmailEvents. So this
-// is where a hidden mail's folder shows, unlike EmailEvents (see 08). No SessionId key in REST
-// reads; OWA reads do carry SessionId (seen in 15).
+// is where a hidden mail's folder shows, unlike EmailEvents (see 08).
 // In CloudAppEvents, AccountDisplayName and OAuthAppId hold the reading app's ID for these rows,
 // and the mailbox owner is only in RawEventData.MailboxOwnerUPN.
 // That record was a Microsoft app reading over REST (UserType 5, Microsoft IP), not eM Client:
@@ -31,6 +31,18 @@
 // are also missing, so the new mailboxes may not have been audited yet. Either way, the Bind
 // rows are a floor: what the attacker read is at least these items and at most the whole
 // mailbox for the time the app had access.
+// Purview Audit export (all MailItemsAccessed and Send, test day to day 8) adds:
+// - Delegated reads (eM Client via Graph, OWA) carry SessionId, equal to
+//   AppAccessContext.AADSessionId (the Entra sign-in session), and AppAccessContext.UniqueTokenId
+//   and IssuedAtTime of the token used. eM Client's reads and its T7 Send share one SessionId and
+//   one token. App-only reads by Microsoft background apps (UserType 5) have a UniqueTokenId but
+//   no SessionId.
+// - ActorInfoString names the client and version ("Client=REST;eMClient/<version>[AppId=...]").
+// - Microsoft background apps also read items in the hidden folder ("\lab test") and Sent Items,
+//   so filter them out by app ID before scoping what the attacker read.
+// Part A rerun with these columns: CloudAppEvents RawEventData keeps ActorInfoString and
+// AppAccessContext, with the same values as Purview. Not yet checked: which sign-in table field
+// the UniqueTokenId joins to. The SessionId joins to EntraIdSignInEvents.SessionId (15 Part B).
 //
 // Phase 1: colleague-a, from the test day to the day after (Exchange audit arrives late).
 let VictimUser  = "colleague.a";   // UPN prefix, matched with startswith
@@ -45,11 +57,14 @@ CloudAppEvents
          AppIdRaw    = tostring(RawEventData.AppId),
          ClientIP    = coalesce(tostring(RawEventData.ClientIPAddress), tostring(RawEventData.ClientIP)),
          ClientInfo  = tostring(RawEventData.ClientInfoString),
+         ActorInfo   = tostring(RawEventData.ActorInfoString),
+         SessionId   = coalesce(tostring(RawEventData.SessionId), tostring(RawEventData.AppAccessContext.AADSessionId)),
+         TokenId     = tostring(RawEventData.AppAccessContext.UniqueTokenId),
          OpCount     = toint(RawEventData.OperationCount),
          OpProps     = RawEventData.OperationProperties
 | summarize Records = count(), Items = sum(OpCount), First = min(Timestamp), Last = max(Timestamp),
             OpPropsSample = take_any(OpProps)
-         by ClientAppId, AppIdRaw, OAuthAppId, ClientIP, ClientInfo
+         by ClientAppId, AppIdRaw, OAuthAppId, ClientIP, ClientInfo, ActorInfo, SessionId, TokenId
 | order by First asc
 
 // Part B: per message, for the app/IP found in Part A. Run it on its own (cursor inside, Run query).
