@@ -1,26 +1,39 @@
 // Q: Everything one IP or Exchange session did in cloud apps, in time order.
 // Serves: tie inbox rules, sends and mail access to the attacker's session (P2, P4, P3); timeline; rule out noise
 // (activity after a colleague's VPN sign-in).
-// STATUS: DRAFT. Check against real data in phase 1.
+// STATUS: DRAFT. Checked against the T8 OWA session in phase 1.
 //
 // Tables and fields:
 //   CloudAppEvents: Timestamp, ActionType, Application, AccountDisplayName, AccountObjectId, IPAddress,
-//     CountryCode, Isp, UserAgent, ObjectName, OAuthAppId, UncommonForUser,
-//     RawEventData (SessionId, ClientIP, ClientInfoString, MailboxOwnerUPN)
+//     CountryCode, ISP, UserAgent, ObjectName, OAuthAppId, UncommonForUser,
+//     RawEventData (SessionId, ClientIPAddress / ClientIP, ClientInfoString, MailboxOwnerUPN)
 // Doc: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-cloudappevents-table
 //      https://learn.microsoft.com/en-us/purview/audit-log-exchange-properties (SessionId, ClientIP)
 //
+// Phase 1: the OWA session that made the T8 rule and sent T8 (from 06 and 09). The IP stays out
+// of the file: paste it into SuspectIp in the portal only if needed.
 let SuspectIp      = "";
-let SuspectSession = "";
-let WindowStart    = datetime(null);
-let WindowEnd      = datetime(null);
+let SuspectSession = "00b80d4a-8346-a82d-0ea4-c846df7f3948";
+let WindowStart    = datetime(2026-12-06);
+let WindowEnd      = datetime(2026-12-08);
 CloudAppEvents
 | where Timestamp between (WindowStart .. WindowEnd)
-| extend SessionId = tostring(RawEventData.SessionId), ClientIP = tostring(RawEventData.ClientIP)
-| where (isnotempty(SuspectIp) and (IPAddress == SuspectIp or ClientIP startswith SuspectIp))
+| extend SessionId = tostring(RawEventData.SessionId),
+         ClientIPRaw = coalesce(tostring(RawEventData.ClientIPAddress), tostring(RawEventData.ClientIP))
+// Strip the port: "[IPv6]:port" or "IPv4:port" (seen in 06).
+| extend ClientIP = case(ClientIPRaw startswith "[", extract(@"^\[([^\]]+)\]", 1, ClientIPRaw),
+                         countof(ClientIPRaw, ":") == 1, tostring(split(ClientIPRaw, ":")[0]),
+                         ClientIPRaw)
+| where (isnotempty(SuspectIp) and (IPAddress == SuspectIp or ClientIP == SuspectIp))
      or (isnotempty(SuspectSession) and SessionId == SuspectSession)
-| project Timestamp, Application, ActionType, AccountDisplayName, IPAddress, ClientIP, CountryCode, Isp,
+| project Timestamp, Application, ActionType, AccountDisplayName, IPAddress, ClientIP, CountryCode, ISP,
           UserAgent, SessionId, ClientInfo = tostring(RawEventData.ClientInfoString),
           Mailbox = tostring(RawEventData.MailboxOwnerUPN), ObjectName, OAuthAppId, UncommonForUser
 | order by Timestamp asc
-// ClientIP in Exchange records may carry a port suffix; hence startswith. Not confirmed.
+// ClientIP in Exchange admin records carries a port suffix (06), so it is stripped above.
+// Phase 1 check (T8 session, by SessionId): 7 rows, 10:22 to 10:27. MailItemsAccessed (Bind) x3,
+// New-InboxRule, Create (draft), Send, Set-InboxRule. So OWA mail reads carry the SessionId, unlike
+// the REST/Graph reads in 05. All rows have OAuthAppId = the OWA app and the user's IP, country
+// and ISP. AccountDisplayName is the OWA app ID on mailbox rows and the user on rule rows; UserAgent
+// and Mailbox are only on mailbox rows. MipLabel rows and a later calendar setting change were not
+// in this session. The rule deletion (13:15 local) had not arrived when this ran.

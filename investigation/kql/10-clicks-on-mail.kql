@@ -30,7 +30,8 @@ UrlClickEvents
 // Phase 1 check: no row, and no UrlClickEvents row at all on the test day, for one click in
 // Outlook on the web on a link from an external sender (T1b). Likely cause, from the docs: the
 // Built-in protection preset does not rewrite URLs (DisableURLRewrite $true) and checks them
-// through the Safe Links API at click time; such clicks may not be recorded here. Recheck
-// once a day later to rule out delay. If still empty, step 1's click has to be shown another
-// way (the sign-in that follows it, 01/02), and the report says the click left no record.
+// through the Safe Links API at click time; such clicks may not be recorded here. Rechecked a
+// day later: UrlClickEvents was still empty for the whole tenant, so it is not delay. Step 1's
+// click has to be shown another way (the sign-in that follows it, 01/02), and the report says
+// the click left no record under the default policy. The setting is not changed to get one.
 // Everyone who clicked gets a sign-in check (01/02 with their UPN), per the README's recovery checks.

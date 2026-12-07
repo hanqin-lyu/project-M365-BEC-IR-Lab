@@ -1,34 +1,52 @@
 // Q: Which inbox rules were created or changed in the window, by whom, from which session and IP, with what conditions?
 // Serves: P2 (forward rule and hiding rule tied to the session that made them), noise (colleague's newsletter rule).
-// STATUS: DRAFT. Check against real data in phase 1.
+// STATUS: DRAFT. Checked against one OWA rule (T8: New, Set, Remove-InboxRule) in phase 1.
 //
 // Tables and fields:
 //   CloudAppEvents: Timestamp, ActionType, AccountObjectId, AccountDisplayName, IPAddress, CountryCode,
 //     UserAgent, ObjectName,
-//     RawEventData: Parameters[] (Name/Value: Name, From, SubjectContainsWords, MoveToFolder, ForwardTo,
+//     RawEventData: Parameters[] (Name/Value: Name, From, SubjectContainsWords, HeaderContainsWords, MoveToFolder, ForwardTo,
 //                   ForwardAsAttachmentTo, RedirectTo, DeleteMessage, MarkAsRead, StopProcessingRules),
-//                   SessionId, ClientIP, ClientInfoString, MailboxOwnerUPN, ObjectId
+//                   SessionId, ClientIPAddress / ClientIP, ClientInfoString, ObjectId
 // Docs: https://learn.microsoft.com/en-us/purview/audit-log-exchange-properties (New-InboxRule record, Parameters)
 //       https://learn.microsoft.com/en-us/purview/audit-troubleshooting-scenarios (New-InboxRule, UpdateInboxRules)
 //       https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/set-inboxrule (parameter names)
-// Not confirmed: that Set-InboxRule / Remove-InboxRule / UpdateInboxRules appear under these ActionType
-// strings in CloudAppEvents. UpdateInboxRules (Outlook desktop, EWS) may not carry Parameters.
+// Phase 1 check (T8, rule made and then edited in OWA as colleague-a):
+// - New-InboxRule, Set-InboxRule and Remove-InboxRule appear under these ActionType strings,
+//   minutes to hours later. UpdateInboxRules (Outlook desktop, EWS) not seen.
+// - Parameters carry the rule as typed: Name, HeaderContainsWords, MoveToFolder ("lab test"),
+//   StopProcessingRules. A Set-InboxRule row only carries the parameters that changed (here a
+//   rename, no MoveToFolder), so read the rule's actions from its New-InboxRule row or Get-InboxRule.
+// - MailboxOwnerUPN is empty for these rows. The actor is AccountObjectId; the mailbox is the
+//   object ID inside ObjectId (New: "<org path>/<object ID>\<rule name>", Set: "<object ID>\<rule number>").
+// - ClientIP is "[IPv6]:port" and is the user's public IP, same as IPAddress. SessionId is filled
+//   and the same for all three rows (one OWA session, 3 hours). UserAgent and ClientInfoString are empty.
+// - Remove-InboxRule carries only Identity ("<mailbox GUID>\<rule number>"). The rule number matches
+//   the Set row's ObjectId, so a deletion can be tied back to its rule; the name is not in the row.
 //
-let WindowStart = datetime(null);
-let WindowEnd   = datetime(null);
+// Phase 1: T8 rule (made in OWA as colleague-a, then edited once). Records arrived the same day.
+let WindowStart = datetime(2026-11-30);
+let WindowEnd   = datetime(2026-12-08);
 CloudAppEvents
 | where Timestamp between (WindowStart .. WindowEnd)
 | where ActionType in ("New-InboxRule", "Set-InboxRule", "Remove-InboxRule", "Enable-InboxRule",
                        "Disable-InboxRule", "UpdateInboxRules")
+| extend ClientIPRaw = coalesce(tostring(RawEventData.ClientIPAddress), tostring(RawEventData.ClientIP))
+// Strip the port: "[IPv6]:port" or "IPv4:port".
+| extend ClientIP = case(ClientIPRaw startswith "[", extract(@"^\[([^\]]+)\]", 1, ClientIPRaw),
+                         countof(ClientIPRaw, ":") == 1, tostring(split(ClientIPRaw, ":")[0]),
+                         ClientIPRaw),
+         RuleObject = tostring(RawEventData.ObjectId)
+| extend MailboxObjectId = extract(@"([0-9a-fA-F-]{36})\\[^\\]*$", 1, RuleObject)
 | mv-expand P = RawEventData.Parameters
 | summarize Params = make_bag(bag_pack(tostring(P.Name), tostring(P.Value)))
          by Timestamp, ActionType, AccountDisplayName, AccountObjectId, IPAddress, CountryCode, UserAgent,
-            Mailbox = tostring(RawEventData.MailboxOwnerUPN), RuleObject = tostring(RawEventData.ObjectId),
-            SessionId = tostring(RawEventData.SessionId), ClientIP = tostring(RawEventData.ClientIP),
+            MailboxObjectId, RuleObject, SessionId = tostring(RawEventData.SessionId), ClientIP,
             ClientInfo = tostring(RawEventData.ClientInfoString), ReportId
 | extend External = isnotempty(Params.ForwardTo) or isnotempty(Params.ForwardAsAttachmentTo)
                     or isnotempty(Params.RedirectTo),
-         Hides    = isnotempty(Params.MoveToFolder) or tobool(Params.DeleteMessage) or tobool(Params.MarkAsRead)
+         Hides    = isnotempty(Params.MoveToFolder) or coalesce(tobool(Params.DeleteMessage), false)
+                    or coalesce(tobool(Params.MarkAsRead), false)
 | order by Timestamp asc
 // Reading it: a rule is tied to the attacker when its ClientIP / SessionId matches the suspicious sign-in
 // (02) or the eM Client access (05). A rule from the user's own session, moving to a folder, with no

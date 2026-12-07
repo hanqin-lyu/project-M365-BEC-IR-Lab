@@ -22,7 +22,7 @@
 let CampaignSender = "";
 let SubjectPrefix  = "Lab test";
 let WindowStart    = datetime(2026-11-30);
-let WindowEnd      = datetime(2026-12-01);
+let WindowEnd      = datetime(2026-12-02);   // includes T7, sent on day 2
 EmailEvents
 | where Timestamp between (WindowStart .. WindowEnd)
 | where (isnotempty(CampaignSender)
@@ -54,7 +54,7 @@ EmailEvents
 //   inbound from Outlook.com: SenderIPv4 empty, SenderIPv6 a Microsoft relay, not the sender;
 //   sent from Outlook on the web (intra-org and outbound): SenderIPv6 is the client's public IP,
 //     the same IP as the user's sign-ins;
-//   sent from eM Client (Graph): SenderIPv4 a Microsoft address, no client IP.
+//   sent from eM Client (Graph): SenderIPv4 a Microsoft address, no client IP (T6 and T7, a day apart).
 //   So mail the attacker sends through the OAuth app does not carry the attacker's IP here;
 //   tie it to the attacker through the app's sign-ins (04) instead.
 // - UrlCount and AttachmentCount match the message (T1 had no attachment by mistake).

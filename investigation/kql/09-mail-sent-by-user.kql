@@ -1,43 +1,58 @@
 // Q: What did the victim's mailbox send in the window, to whom, and from which client/IP?
 // Serves: P4 (every fraud and phishing email traced to recipients), noise (normal supplier invoice thread).
-// STATUS: DRAFT. Check against real data in phase 1.
+// STATUS: DRAFT. Checked against colleague-a's test sends (T2, T6, T7, T8) in phase 1.
 //
 // Tables and fields:
 //   EmailEvents: Timestamp, NetworkMessageId, InternetMessageId, SenderFromAddress, RecipientEmailAddress,
-//     EmailDirection, Subject, UrlCount, AttachmentCount, DeliveryAction, DeliveryLocation,
+//     EmailDirection, Subject, SenderIPv4, SenderIPv6, UrlCount, AttachmentCount, DeliveryAction, DeliveryLocation,
 //     LatestDeliveryLocation, ThreatTypes, EmailClusterId
 //   EmailUrlInfo: NetworkMessageId, Url, UrlDomain, UrlLocation
-//   CloudAppEvents: ActionType ("Send"), RawEventData (ClientIP, ClientInfoString, SessionId, Item.InternetMessageId)
+//   CloudAppEvents: ActionType ("Send"), IPAddress, RawEventData (MailboxOwnerUPN, UserId, ClientIPAddress / ClientIP,
+//     ClientInfoString, ClientAppId, AppId, SessionId, Item.Subject, Item.InternetMessageId)
 // Docs: https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailevents-table
 //       https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-emailurlinfo-table
 //       https://learn.microsoft.com/en-us/purview/audit-log-exchange-properties ("Send" operation)
-// Not confirmed: that the "Send" mailbox audit action reaches CloudAppEvents for this user, and the
-// field that carries the InternetMessageId in that record. Part B is a draft for tying each sent
-// message to the session that sent it.
+// Phase 1 check:
+// - Part A lists every test send (OWA: T2 internal and outbound, T8; eM Client: T6, T7).
+//   SenderIPv6 is the user's public IP for OWA sends; for eM Client (Graph) SenderIPv4 is a
+//   Microsoft address and there is no client IP.
+// - eM Client mail has an InternetMessageId of "<em" + GUID + "@<tenant domain>>"; OWA mail has
+//   an Exchange server ID. So the message ID alone marks mail sent through that app.
+// - Part B: Send reaches CloudAppEvents, matched by MailboxOwnerUPN/UserId. Item.Subject and
+//   Item.InternetMessageId are filled and join to Part A. Only T7 and T8 have Send records (the
+//   new mailbox was not audited yet on the test day, see 05).
+//   T7 (eM Client): ClientAppId eM Client, AppId Microsoft Graph, ClientInfo "Client=REST;;",
+//   IP a Microsoft Graph address. T8 (OWA): ClientAppId and AppId the OWA app, ClientInfo
+//   "Client=OWA;Action=ViaProxy", IP the user's public IP.
+// - T8's SessionId is the same as the T8 rule's in 06, so a rule and a send can be tied to one session.
 //
-let VictimUpn   = "";
-let WindowStart = datetime(null);
-let WindowEnd   = datetime(null);
+// Phase 1: colleague-a, from the test day to T8 (OWA send on day 8).
+let VictimUser  = "colleague.a";   // UPN prefix, matched with startswith
+let WindowStart = datetime(2026-11-30);
+let WindowEnd   = datetime(2026-12-08);
 // Part A: what was sent and to whom.
 EmailEvents
 | where Timestamp between (WindowStart .. WindowEnd)
-| where SenderFromAddress =~ VictimUpn
+| where SenderFromAddress startswith strcat(VictimUser, "@")
 | join kind=leftouter (EmailUrlInfo | summarize Urls = make_set(Url) by NetworkMessageId) on NetworkMessageId
 | project Timestamp, NetworkMessageId, InternetMessageId, EmailDirection, RecipientEmailAddress,
-          Subject, UrlCount, Urls, AttachmentCount, DeliveryAction, DeliveryLocation,
+          Subject, SenderIPv4, SenderIPv6, UrlCount, Urls, AttachmentCount, DeliveryAction, DeliveryLocation,
           LatestDeliveryLocation, ThreatTypes, EmailClusterId
 | order by Timestamp asc
 
 // Part B: which session sent each message. Run it on its own.
-let VictimUpn   = "";
-let WindowStart = datetime(null);
-let WindowEnd   = datetime(null);
+let VictimUser  = "colleague.a";
+let WindowStart = datetime(2026-11-30);
+let WindowEnd   = datetime(2026-12-08);
 CloudAppEvents
 | where Timestamp between (WindowStart .. WindowEnd)
 | where ActionType == "Send"
-| where tostring(RawEventData.MailboxOwnerUPN) =~ VictimUpn
-| project Timestamp, IPAddress, ClientIP = tostring(RawEventData.ClientIP),
-          ClientInfo = tostring(RawEventData.ClientInfoString), SessionId = tostring(RawEventData.SessionId),
+| where coalesce(tostring(RawEventData.MailboxOwnerUPN), tostring(RawEventData.UserId))
+        startswith strcat(VictimUser, "@")
+| project Timestamp, IPAddress,
+          ClientIP = coalesce(tostring(RawEventData.ClientIPAddress), tostring(RawEventData.ClientIP)),
+          ClientInfo = tostring(RawEventData.ClientInfoString), ClientAppId = tostring(RawEventData.ClientAppId),
+          AppId = tostring(RawEventData.AppId), SessionId = tostring(RawEventData.SessionId),
           Subject = tostring(RawEventData.Item.Subject), InternetMessageId = tostring(RawEventData.Item.InternetMessageId)
 | order by Timestamp asc
 // Reading it: the bank-details request is the message whose session matches the attacker's IP or

@@ -5,47 +5,66 @@
 // Tables and fields:
 //   CloudAppEvents: Timestamp, ActionType ("MailItemsAccessed"), AccountObjectId, AccountDisplayName,
 //     IPAddress, CountryCode, UserAgent, OAuthAppId,
-//     RawEventData: ClientAppId, AppId, ClientIP, ClientInfoString, SessionId, MailboxOwnerUPN,
+//     RawEventData: ClientAppId, AppId, ClientIPAddress, ClientInfoString, MailboxOwnerUPN,
 //                   OperationCount, OperationProperties, Folders[].Path, Folders[].FolderItems[].InternetMessageId
 //   EmailEvents: InternetMessageId, NetworkMessageId, Subject, SenderFromAddress, RecipientEmailAddress, Timestamp
 // Docs: https://learn.microsoft.com/en-us/defender-cloud-apps/ops-guide/ops-guide-ad-hoc (sample query this is based on)
 //       https://learn.microsoft.com/en-us/purview/audit-log-exchange-properties (ClientAppId, Folders, OperationCount)
 //       https://learn.microsoft.com/en-us/purview/audit-log-investigate-accounts (Sync vs Bind, MailAccessType)
-// Not confirmed: RawEventData.AppId; OAuthAppId being filled for this ActionType; the shape of
-// OperationProperties (MailAccessType). Sync is only recorded for desktop Outlook on Windows/Mac,
-// so an eM Client sync may leave Bind records only, or none.
+// Phase 1 check (one Purview Audit record, same fields as RawEventData): the client IP key is
+// ClientIPAddress, not ClientIP; AppId and ClientAppId are both filled; OperationProperties is
+// [{"Name":"MailAccessType","Value":"Bind"}]; Folders[].Path is the real folder ("\lab test" for
+// T3 after the rule moved it) and FolderItems[].InternetMessageId joins to EmailEvents. So this
+// is where a hidden mail's folder shows, unlike EmailEvents (see 08). No SessionId key in REST
+// reads; OWA reads do carry SessionId (seen in 15).
+// In CloudAppEvents, AccountDisplayName and OAuthAppId hold the reading app's ID for these rows,
+// and the mailbox owner is only in RawEventData.MailboxOwnerUPN.
+// That record was a Microsoft app reading over REST (UserType 5, Microsoft IP), not eM Client:
+// background service reads are noise to tell apart by AppId. Records took up to a day to arrive.
+// Part A, rerun a week later: eM Client rows exist only for the mail opened in it on day 2
+// (Bind, 2 records). For them ClientAppId and OAuthAppId are the eM Client app ID, AppId is the
+// Microsoft Graph resource (00000003-0000-0000-c000-000000000000), ClientInfoString "Client=REST;;",
+// and the client IP is a Microsoft Graph address, not the user's. So the app ID, not the IP, ties
+// these reads to the attacker's app; the IP comes from its sign-ins (04).
+// No eM Client rows for its first sync on the test day, nor for later background syncs, although
+// it downloaded the hidden mail. Mailbox audit records for the test day afternoon (rule, sends)
+// are also missing, so the new mailboxes may not have been audited yet. Either way, the Bind
+// rows are a floor: what the attacker read is at least these items and at most the whole
+// mailbox for the time the app had access.
 //
-let VictimUpn   = "";
-let WindowStart = datetime(null);
-let WindowEnd   = datetime(null);
+// Phase 1: colleague-a, from the test day to the day after (Exchange audit arrives late).
+let VictimUser  = "colleague.a";   // UPN prefix, matched with startswith
+let WindowStart = datetime(2026-11-30);
+let WindowEnd   = datetime(2026-12-02);
 // Part A: one row per audit record, to see which apps, IPs and access types are present.
 CloudAppEvents
 | where Timestamp between (WindowStart .. WindowEnd)
 | where ActionType == "MailItemsAccessed"
-| where tostring(RawEventData.MailboxOwnerUPN) =~ VictimUpn
+| where tostring(RawEventData.MailboxOwnerUPN) startswith strcat(VictimUser, "@")
 | extend ClientAppId = tostring(RawEventData.ClientAppId),
          AppIdRaw    = tostring(RawEventData.AppId),
-         ClientIP    = tostring(RawEventData.ClientIP),
+         ClientIP    = coalesce(tostring(RawEventData.ClientIPAddress), tostring(RawEventData.ClientIP)),
          ClientInfo  = tostring(RawEventData.ClientInfoString),
-         SessionId   = tostring(RawEventData.SessionId),
          OpCount     = toint(RawEventData.OperationCount),
          OpProps     = RawEventData.OperationProperties
 | summarize Records = count(), Items = sum(OpCount), First = min(Timestamp), Last = max(Timestamp),
             OpPropsSample = take_any(OpProps)
-         by ClientAppId, AppIdRaw, OAuthAppId, ClientIP, ClientInfo, SessionId
+         by ClientAppId, AppIdRaw, OAuthAppId, ClientIP, ClientInfo
 | order by First asc
 
 // Part B: per message, for the app/IP found in Part A. Run it on its own (cursor inside, Run query).
-let VictimUpn   = "";
-let WindowStart = datetime(null);
-let WindowEnd   = datetime(null);
-let SuspectAppId = "";
+let VictimUser   = "colleague.a";
+let WindowStart  = datetime(2026-11-30);
+let WindowEnd    = datetime(2026-12-02);
+let SuspectAppId = "e9a7fea1-1cc0-4cd9-a31b-9137ca5deedd";   // eM Client (public app ID)
 let SuspectIp    = "";
 CloudAppEvents
 | where Timestamp between (WindowStart .. WindowEnd)
 | where ActionType == "MailItemsAccessed"
-| where tostring(RawEventData.MailboxOwnerUPN) =~ VictimUpn
-| where tostring(RawEventData.ClientAppId) == SuspectAppId or tostring(RawEventData.ClientIP) == SuspectIp
+| where tostring(RawEventData.MailboxOwnerUPN) startswith strcat(VictimUser, "@")
+| where (isnotempty(SuspectAppId) and tostring(RawEventData.ClientAppId) == SuspectAppId)
+     or (isnotempty(SuspectIp) and coalesce(tostring(RawEventData.ClientIPAddress),
+                                            tostring(RawEventData.ClientIP)) == SuspectIp)
 | mv-expand Folder = RawEventData.Folders
 | mv-expand Item = Folder.FolderItems
 | extend FolderPath = tostring(Folder.Path), InternetMessageId = tostring(Item.InternetMessageId)
