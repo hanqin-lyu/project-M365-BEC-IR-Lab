@@ -27,7 +27,7 @@ Status: planning. Nothing is built yet.
 
 - **Environment.** Only the new E5 trial tenant, the lab users in it (the finance user,
   two colleagues, my admin account and a break-glass account), two Outlook.com mailboxes
-  made for the lab (attacker and supplier), my VPN and the Authenticator app on my phone for the test user.
+  made for the lab (attacker and supplier), a separate lab device for the attacker, my VPN and the Authenticator app on my phone for the test user.
   No other tenant, personal or work account, Azure subscription or real mailbox is touched.
 - **Cost.** Cap A$0. If the trial asks for a card, recurring billing is turned off on the
   first day. No Azure subscription is needed.
@@ -47,15 +47,15 @@ Status: planning. Nothing is built yet.
 
 ## Architecture
 
-The two external mailboxes, the VPN, eM Client and the phone are mine and made or used
-only for the lab. Numbers are the incident steps.
+The two external mailboxes, the attacker's device (with the VPN
+and eM Client), the phone and the link page are mine and made or used only for the lab. Numbers are the incident steps.
 
 ```mermaid
 flowchart LR
   subgraph EXT["Outside the tenant (lab only)"]
     ATK["Attacker mailbox<br/>Outlook.com"]
     LINK["Phishing link<br/>harmless page, no sign-in form"]
-    VPN["VPN exit abroad<br/>browser + eM Client"]
+    VPN["Attacker device<br/>VPN exit abroad<br/>browser + eM Client"]
     PHONE["Test user's phone<br/>Authenticator"]
     SUP["Supplier mailbox<br/>Outlook.com"]
   end
@@ -149,7 +149,7 @@ makes the investigation stand on the logs alone:
 
   | Noise | Looks like | Ruled out by |
   |-------|------------|--------------|
-  | A colleague signs in through a VPN in another country (travel) | A second compromised account | Told apart by account and sign-in device: the colleague's own account, from their known laptop, matches a planned trip, nothing suspicious after the sign-in |
+  | A colleague signs in through a VPN in another country (travel) | A second compromised account | Told apart by account and sign-in device: the colleague's own account, from their own known device, matches a planned trip, nothing suspicious after the sign-in |
   | A colleague creates a normal inbox rule (newsletters to a folder) | A second malicious rule | Created from that user's own session; no external forwarding |
   | A colleague consents to a low-permission app | A second persistence app | Only `User.Read`; no mailbox reads by that app |
   | The "supplier" sends normal invoice emails before the attack | Every supplier email is fraud | Only one message asks to change bank details, and it came from the attacker's session |
@@ -324,7 +324,7 @@ evidence.
 | Phase | Work | Done when |
 |-------|------|-----------|
 | 0. Prepare (no tenant) | Attack run sheet for steps 1–5, including what to do if automatic attack disruption disables the account partway (stop, record it as a result, and decide whether to re-run the later steps); investigation checklist per problem (P1–P6); first KQL drafts with tables and fields commented; report and recovery templates; the noise list and the randomiser script; the fake IT call script for step 2; hypothesis log template; list of lab users and mailboxes; the two Outlook.com mailboxes, the link page and the VPN ready. | Every step has a planned evidence source, and the run sheet can be followed without the tenant in front of me |
-| 1. Tenant baseline | Start the trial. Create the lab users: the finance user, two colleagues and a break-glass admin account. Record every setting in the baseline table (Settings before and after) with a screenshot. Send test traffic and check the tables and field names the KQL drafts rely on. The test traffic includes one inbox rule, one user consent and one mailbox read with eM Client, all on a lab account that is not the finance user; the eM Client grant is revoked afterwards and noted in the baseline. | Baseline table filled in with the recorded values and screenshots; field names confirmed or the drafts corrected; checks noted in Design notes |
+| 1. Tenant baseline | Start the trial. Create the lab users: the finance user, two colleagues and a break-glass admin account. Set up PIM for my admin account (roles checked against Microsoft Learn first), then make its Global Administrator eligible. Record every setting in the baseline table (Settings before and after) with a screenshot. Send test traffic and check the tables and field names the KQL drafts rely on. The test traffic includes one inbox rule, one user consent and one mailbox read with eM Client, all on a lab account that is not the finance user; the eM Client grant is revoked afterwards and noted in the baseline. | Baseline table filled in with the recorded values and screenshots; field names confirmed or the drafts corrected; checks noted in Design notes |
 | 2. Run the attack | Run the randomiser, then follow its schedule: the campaign (link and EICAR attachment), sign-in from a second network, consent grant, inbox rule, fraud and phishing emails, with the noise items mixed in. Colleagues report what they received. | All five steps and the chosen noise ran; the randomiser output and attacker run log are kept apart from the investigation |
 | 3. Review automation, then investigate the gaps | Start from the first alert or user report and the AIR investigation it started. Check each AIR finding against the evidence and approve or reject each pending action, with the reason. Then investigate only what AIR did not cover: the OAuth grant, what was read (P3), the privilege check (P5), and anything it missed. Check and rule out each noise item met on the way. Log every hypothesis. Build the timeline. | Automation review, hypothesis log and walkthrough written; time to detect, AIR time, analyst time and time on dead ends recorded; then the randomiser output is opened and compared |
 | 4. Contain and recover | The remaining containment in order, beyond what AIR did, then the re-test (P1). Restore hidden mail, write the funds procedure and the notification record. | Re-test shows every attacker foothold rejected; recovery record complete |
@@ -348,14 +348,39 @@ The plan is a starting point; any of these can change once the lab is running.
   is still recorded by Safe Links.
 - **The second network for step 2.** The attacker signs in through a VPN exit in another
   country.
+- **The attacker's device.** A separate lab device, not my Mac, with the VPN only on
+  it. Its details stay in the red team's brief until the report, as they would in a
+  red vs blue exercise.
+- **Red vs blue separation.** The run is a team-style exercise. The red team (2-attack)
+  and the blue team (3-def) each get their own brief, kept outside the repo; the white
+  cell (me and the mainline session) holds both and decides when a step is blocked.
+  Blue starts from a user report or an alert, not from being told the attack is done.
 - **Break-glass account.** One cloud-only Global Administrator, created in phase 1 and
   excluded from every Conditional Access policy, so a wrong policy in phase 5 cannot lock
-  the tenant. It is not used in the story; its sign-ins are part of the P5 check.
-  Microsoft recommends two or more; one is enough for a one-month lab, and the report
+  the tenant. It still uses MFA (a passkey on a hardware key, kept safe), since
+  Microsoft requires MFA for the admin portals. It is not used in the story; its
+  sign-ins are part of the P5 check. Microsoft recommends two or more; one is enough for a one-month lab, and the report
   states the gap.
-- **My admin account has no licence.** No licence means no mailbox, as the report
-  recommends for admins. If a portal needs a licence in phase 1, one is assigned and
-  noted here.
+- **My admin account has an E5 licence with Exchange Online turned off.** PIM needs
+  Entra ID P2 for a user with eligible roles, so it cannot stay unlicensed; with the
+  Exchange plan off it still has no mailbox, as the report recommends for admins.
+- **My admin account uses PIM, not standing Global Administrator.** It is the account
+  made at trial sign-up. Roles were checked against Microsoft Learn (table with links in
+  [docs/lab-users.md](docs/lab-users.md)):
+  - Active: Security Administrator (Defender settings, attack simulation, anti-spam,
+    attack disruption, Conditional Access policies). AIR email approvals also need
+    Search and Purge, given through a custom Email & collaboration role group;
+    restoring Recoverable Items needs Mailbox Import Export, through a custom Exchange
+    role group. Purview audit and content search come from Purview role groups, which
+    PIM does not cover, so they stay standing.
+  - Eligible in PIM, activated per task with a reason and a time limit: User
+    Administrator, Exchange Administrator, Cloud Application Administrator (revoking
+    the eM Client grant), Privileged Role Administrator (user consent settings),
+    Conditional Access Administrator, Authentication Policy Administrator, and Global
+    Administrator (the admin consent workflow needs it).
+  - Order: baseline first, then the licence, PIM settings recorded, roles assigned, a
+    break-glass sign-in tested, and only then is lab-admin's Global Administrator made
+    eligible (done from break-glass), followed by one test activation.
 - **One phone.** Authenticator for every lab user is on my phone. So the travel noise
   cannot be ruled out by "the user's own device"; it is told apart by account and
   sign-in device instead, and the report says so.
@@ -436,6 +461,9 @@ The plan is a starting point; any of these can change once the lab is running.
 - Two external mailboxes, not one. If the supplier mailbox also sent the phishing and
   received the forward, the supplier would look like the attacker and the "normal
   invoice" noise could not be ruled out cleanly. The attacker gets its own mailbox.
+- The attacker works from its own device, not my Mac. The finance user's baseline was
+  made from my Mac, so an attack from the same machine would differ only by IP, and the
+  "new device" evidence in step 2 would be lost.
 - No credential harvesting page. A page that copies the Microsoft sign-in would be
   impersonation even in a lab. The link goes to a harmless page; the investigation
   still has the delivery, the click and the sign-in that follows.
@@ -448,3 +476,9 @@ The plan is a starting point; any of these can change once the lab is running.
 - The step 4 inbox rules are made in Outlook on the web from the attacker's session, not
   with PowerShell. A rule made from an admin PowerShell connection would be logged
   against the admin, and tying each rule to the session that made it is part of P2.
+- My admin account works through PIM. Least privilege during the response is part of
+  what the project shows: the report's admin comparison recommends PIM, and Essential
+  Eight's "restrict administrative privileges" is one of the two strategies it maps.
+  It also adds a real item to the P5 privilege check: my own role activations appear
+  in the audit log in the incident window and have to be told apart from the attacker,
+  by account, reason and time.

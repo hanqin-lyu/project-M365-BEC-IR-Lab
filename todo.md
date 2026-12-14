@@ -8,8 +8,11 @@ settings, hardening changes), **2-attack** (attack scripts and schedule; the own
 them), **3-def** (investigation, containment, recovery), **4-report** (report and
 coverage; writes only after real results exist).
 
-Separation rule: 3-def never opens the run sheet, the randomiser output or 2-attack's
-chat until the walkthrough is written.
+Separation rule (red vs blue exercise): each team reads only its own brief
+(`handover/red-team.md`, `handover/blue-team.md` in the owner's Cert folder). 3-def never
+opens the run sheet, the randomiser output or 2-attack's chat until the walkthrough is
+written; 2-attack never opens blue's brief or `investigation/`. This file and STATUS.md
+are white cell files.
 
 ## Mainline – before any fork
 - [x] Confirm the S0 items with the owner (boundary, cost cap, threat model, framework, interview story)
@@ -26,9 +29,11 @@ chat until the walkthrough is written.
 - [x] 4-report: report, recovery and notification templates (merged, eff18a1)
 - [x] 1-infra: list of lab users and mailboxes (merged, eff18a1)
 - [ ] Owner: two Outlook.com lab mailboxes (attacker, supplier), harmless link page and VPN ready
+- [ ] Owner: Windows 11 VM in VMware Fusion as the attacker device (VPN client and eM Client in the VM only; snapshot before phase 2)
 
 ## Phase 1 – Tenant baseline (1-infra)
-- [ ] Owner starts the E5 trial (recurring billing off if a card is asked); finance user, two colleagues and break-glass account created
+- [x] Owner starts the E5 trial (recurring billing off if a card is asked); finance user, two colleagues and break-glass account created (2026-11-29; card given, recurring billing off)
+- [ ] PIM for lab-admin: role list verified on Microsoft Learn (done 2026-11-30), E5 licence with Exchange off, roles eligible, Security Administrator active; break-glass sign-in tested, then Global Administrator made eligible
 - [ ] Baseline settings table filled in with recorded values and screenshots
 - [ ] Test traffic sent; table and field names confirmed, KQL drafts corrected (hand to 3-def)
 - [ ] Any default that differs from the plan noted in Design notes

@@ -1,6 +1,6 @@
 # STATUS
 
-Written by the mainline session only. Overwritten, not appended. Last update: 2026-11-29.
+Written by the mainline session only. Overwritten, not appended. Last update: 2026-12-14.
 
 【目标】
 A Microsoft 365 E5 trial tenant where the owner simulates one account compromise and BEC
@@ -22,11 +22,16 @@ targets."
 - Cost cap A$0: E5 trial, two free Outlook.com mailboxes, the owner's existing VPN. If the
   trial asks for a card, recurring billing is turned off on day one. No Azure subscription.
 - Environment boundary (S0, confirmed 2026-11-29): only the E5 trial tenant, its lab
-  users, two lab Outlook.com mailboxes (attacker, supplier), the VPN and the test user's Authenticator. No other
+  users, two lab Outlook.com mailboxes (attacker, supplier), the attacker's lab device,
+  the VPN and the test user's Authenticator. No other
   tenant, personal or work account, Azure subscription or real mailbox.
 - No Graph activity logs; evidence comes from the Defender portal, Entra and Purview only.
-- The investigation (3-def) must not see the randomiser output or the attack run sheet
-  until the walkthrough is written.
+- Red vs blue exercise (owner, 2026-12-14): each team gets only its own brief, outside
+  the repo in the owner's Cert folder, handover/red-team.md and handover/blue-team.md.
+  Red output goes to handover/red-only/. Mainline + owner are the white cell. Blue never
+  sees the red brief, run sheet or randomiser output until its walkthrough is written;
+  red never sees blue's brief, investigation/ or phase 1 log findings. STATUS.md and
+  todo.md are white cell files. README keeps the attacker device generic until the report.
 
 【已定稿】
 - README plan (pushed, dc06fee): five-step incident, P1–P6, noise and wrong turns,
@@ -47,6 +52,16 @@ targets."
   harmless link page with no sign-in form (no credential harvesting page).
 - Break-glass account: created in phase 1, excluded from every CA policy (README lab
   setup choices, hardening table, design notes).
+- Admin account and PIM (owner, 2026-11-30): lab-admin keeps Security Administrator
+  active; every other role is eligible in PIM and activated per task with a reason and
+  time limit; its standing Global Administrator becomes eligible after phase 1, once a
+  break-glass sign-in is tested. Break-glass stays Global Administrator with MFA
+  (passkey). Role list verified by 1-infra on Microsoft Learn (docs/lab-users.md on its
+  branch). lab-admin now needs an E5 licence with Exchange Online off (PIM needs P2).
+- Attacker device (owner, 2026-12-14): a Windows 11 VM in VMware Fusion on the owner's
+  Mac, with the VPN client and eM Client installed only there; snapshot before phase 2;
+  eM Client kept running until containment ends. Not Kali (no use for its tools; no eM
+  Client for Linux). Supplier mailbox stays in the Mac browser. README updated.
 - Chinese summary of the plan: docs/M365_BEC_IR_Lab_Plan.md in the owner's Cert folder
   (not in this repo). The README wins when they differ.
 - Site page Projects/M365-BEC-IR-Lab.html matches the plan (f0d634d).
@@ -68,16 +83,28 @@ targets."
   results are left out.
 
 【下一步】
-1. Phase 0 session work done and merged to main 2026-11-29 (eff18a1): docs/, investigation/,
-   report/. attack/ is committed on claude/phase0-attack-4fa7a1 (82116d8) and is merged
-   only after the 3-def walkthrough is written.
-2. Owner: two Outlook.com lab mailboxes, harmless link page and VPN ready; pick the VPN
-   exit country for step 2 (distinct from the N1 travel country).
-3. Then phase 1 (1-infra, owner runs): start the trial, create accounts, record the
-   baseline, send test traffic, confirm KQL table and field names.
+1. Phase 1 in progress with 1-infra (started 2026-11-29). Recorded so far in
+   docs/phase1-baseline.md on 1-infra's branch: B1–B8, B10, A1, A2, A5. Waiting on the
+   new tenant's backend: B0/B9 audit, B11 attack disruption, B8 built-in policy check,
+   A3 inbox rules, A4 forwarding. Then test traffic and KQL field checks (to 3-def).
+2. Findings that change the story, to go into README when phase 1 closes:
+   - Security defaults prompt for MFA only "when necessary"; the step 2 sign-in may not
+     get a prompt. If not, record "password alone was enough" as the result.
+   - Built-in protection card says it is on only for paid tenants; the Safe Links /
+     Safe Attachments policy lists settle whether step 1 is covered in a trial.
+   - Admin consent requests are off: a blocked consent leaves no request to review.
+   - The low-permission noise app must not ask for mail or file scopes.
+3. Before the trial ends: check in the admin center that recurring billing is still off.
+4. PIM: role list verified; owner sets it up with 1-infra at the end of phase 1
+   (baseline rows PIM1–PIM7 in docs/phase1-baseline.md on 1-infra's branch).
+5. attack/ stays on claude/phase0-attack-4fa7a1 until the walkthrough is written.
 
 【已部署资源清单】
-None. The E5 trial has not been started.
+- Microsoft 365 E5 trial tenant, started 2026-11-29 (about one month, 25 licences).
+  A card was given at sign-up; recurring billing turned off by the owner.
+- Accounts: lab-admin (Global Admin; E5 licence with Exchange off planned before PIM), break-glass (unlicensed, Global
+  Admin, passkey), finance-user, colleague-a, colleague-b (E5 licence each).
+- No Azure subscription. Outside: lab mailboxes, link page and VPN per docs/lab-users.md.
 
 【当前花费】
 A$0.
