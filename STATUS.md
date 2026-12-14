@@ -62,6 +62,15 @@ targets."
   Mac, with the VPN client and eM Client installed only there; snapshot before phase 2;
   eM Client kept running until containment ends. Not Kali (no use for its tools; no eM
   Client for Linux). Supplier mailbox stays in the Mac browser. README updated.
+- Attacker VPN (owner, 2026-12-14): Proton VPN free tier in the VM. The exit country
+  is random: connect once on run day, keep it up until containment ends, record any
+  drop or country change as a result. N1 uses a different VPN app on the phone (not
+  the VM's Proton account), with its country checked against the attacker exit first.
+- Same-day run (owner, 2026-12-14): steps 1–5 in a morning window of 3–4 h, then
+  containment the same day. eM Client stays up through the password reset, at least
+  one token refresh after it, and the grant revoke. The white cell sets when colleague-b
+  reports and when 3-def starts; red is not told. Delayed audit and alert data on the
+  day are recorded as a result, not worked around.
 - Chinese summary of the plan: docs/M365_BEC_IR_Lab_Plan.md in the owner's Cert folder
   (not in this repo). The README wins when they differ.
 - Site page Projects/M365-BEC-IR-Lab.html matches the plan (f0d634d).
