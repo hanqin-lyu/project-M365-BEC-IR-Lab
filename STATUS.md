@@ -64,8 +64,9 @@ targets."
   Client for Linux). Supplier mailbox stays in the Mac browser. README updated.
 - Attacker VPN (owner, 2026-12-14): Proton VPN free tier in the VM. The exit country
   is random: connect once on run day, keep it up until containment ends, record any
-  drop or country change as a result. N1 uses a different VPN app on the phone (not
-  the VM's Proton account), with its country checked against the attacker exit first.
+  drop or country change as a result. N1 uses the Proton app on the phone with a second
+  Proton account (never the VM's account), with its country checked against the
+  attacker exit first.
 - Same-day run (owner, 2026-12-14): steps 1–5 in a morning window of 3–4 h, then
   containment the same day. eM Client stays up through the password reset, at least
   one token refresh after it, and the grant revoke. The white cell sets when colleague-b
@@ -92,21 +93,21 @@ targets."
   results are left out.
 
 【下一步】
-1. Phase 1 in progress with 1-infra (started 2026-11-29). Recorded so far in
-   docs/phase1-baseline.md on 1-infra's branch: B1–B8, B10, A1, A2, A5. Waiting on the
-   new tenant's backend: B0/B9 audit, B11 attack disruption, B8 built-in policy check,
-   A3 inbox rules, A4 forwarding. Then test traffic and KQL field checks (to 3-def).
-2. Findings that change the story, to go into README when phase 1 closes:
-   - Security defaults prompt for MFA only "when necessary"; the step 2 sign-in may not
-     get a prompt. If not, record "password alone was enough" as the result.
-   - Built-in protection card says it is on only for paid tenants; the Safe Links /
-     Safe Attachments policy lists settle whether step 1 is covered in a trial.
-   - Admin consent requests are off: a blocked consent leaves no request to review.
-   - The low-permission noise app must not ask for mail or file scopes.
-3. Before the trial ends: check in the admin center that recurring billing is still off.
-4. PIM: role list verified; owner sets it up with 1-infra at the end of phase 1
-   (baseline rows PIM1–PIM7 in docs/phase1-baseline.md on 1-infra's branch).
-5. attack/ stays on claude/phase0-attack-4fa7a1 until the walkthrough is written.
+1. Phase 2 run day: 2026-12-15 (owner). Red prep done 2026-12-14: attacker mailbox,
+   link page (on Netlify, no sign-in form), Proton free with kill switch and eM Client
+   in the VM, snapshot taken. Owner still picks the N1 phone VPN app.
+2. White cell plan for the day (not shared with red):
+   - Steps 1–5 in the morning window from the randomiser.
+   - 45–60 min after step 5, colleague-b reports the internal phishing mail with the
+     built-in Report button in Outlook on the web, from the Mac browser.
+   - Then the owner starts a fresh 3-def session from handover/blue-team.md, with only
+     the report as its trigger. Blue sets its own pace.
+   - The white cell ends containment once the grant revoke shows a failed refresh in
+     eM Client; red then stops eM Client and the VM.
+3. Phase 1 findings still to go into README Design notes and todo ticks (1-infra note).
+4. Before the trial ends: check in the admin center that recurring billing is still off.
+5. attack/ stays on claude/phase2-attack-d58fa2 (local only) until the walkthrough is
+   written.
 
 【已部署资源清单】
 - Microsoft 365 E5 trial tenant, started 2026-11-29 (about one month, 25 licences).
