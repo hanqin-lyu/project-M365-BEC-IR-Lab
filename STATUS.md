@@ -142,8 +142,8 @@ Proton app and account on the phone.
 1. From about 2026-12-18 12:32 local (72 h): delete the tenant in Entra (Manage tenants).
 2. Then: Authenticator entries, break-glass passkey on the hardware key, password manager
    entries. Confirm the card is removed and nothing was billed.
-3. Write the AiTM → BEC deep-dive from the archive and this repo.
-4. Site changes from site-structure-decisions.md.
+3. Done 2026-12-15: AiTM → BEC deep-dive published on the site (Briefings/aitm-to-bec-2026.html, affdc69).
+4. Done 2026-12-15: site changes (e511255).
 5. After the briefing: decide on this repo (public) and the M365-IR folder; archive the
    remaining Claude sessions.
 

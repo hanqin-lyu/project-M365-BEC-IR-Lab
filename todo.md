@@ -22,10 +22,10 @@ the unticked items below will not be done. See STATUS.md 【决定 2026-12-15】
 - [x] Owner: Netlify link-page site and account deleted
 - [x] Owner: VM deleted (Proton, EICAR exclusion and snapshot gone with it)
 - [ ] Owner: decide on attacker and supplier mailboxes, Proton accounts, Netlify account, VM, N4 mail in Junk, attack branch
-- [ ] Site changes from site-structure-decisions.md (after the briefing)
+- [x] Site changes: BEC removed from home, Architecture and its detail page; KQL note no longer points to the lab (site e511255, 2026-12-15)
 - [x] Evidence exported before clean-up (owner; in the M365-IR archive folder)
 - [ ] Tenant and local clean-up from the confirmed list (all done except tenant delete from 12-18, Authenticator, passkey, password manager)
-- [ ] AiTM → BEC deep-dive written from existing material (no mini lab)
+- [x] AiTM → BEC deep-dive written from existing material (no mini lab): site Briefings/aitm-to-bec-2026.html (affdc69, 2026-12-15)
 - [ ] Trial ended or cancelled; nothing billed
 
 ## Mainline – before any fork
