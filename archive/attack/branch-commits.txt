@@ -1,0 +1,7 @@
+b05718f N1: Proton on the phone with a second account; check country and IP
+5624a4b Link page on Netlify; static page for steps 1 and 5
+d491da4 Run sheet: Proton kill switch Advanced in the VM
+82cb1e0 Run sheet: same-day run, Proton free VPN rules, N1 phone VPN OK
+d647a8b Phase 2 prep: red-only run sheet, attacker VM, N1 on phone, stop branches
+5cf0429 Merge branch 'main' into claude/phase2-attack-d58fa2
+82116d8 Phase 0: run sheet, noise, randomiser, IT call script

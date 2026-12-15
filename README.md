@@ -9,7 +9,12 @@ investigation and response (AIR) runs first; I review what it found and proposed
 approve or reject its actions, then investigate what it does not cover. I contain,
 recover and harden, and write it up as a client-facing post-incident report.
 
-Status: planning. Nothing is built yet.
+> **Status: stopped and archived (15 Dec 2026).** The run stopped at step 1: default
+> protections blocked the attacker mailbox before any lure reached the victim. The lab
+> users and the trial subscription are deleted. The plan below is kept as it was. What the lab did find is
+> written up in the briefing
+> [From stolen session to payment fraud](https://hanqinlyu.com/Briefings/aitm-to-bec-2026.html).
+> This repository is read-only.
 
 > The client is fictional and is the same one used in
 > [project-Endpoint-IR-Lab](https://github.com/hanqin-lyu/project-Endpoint-IR-Lab).

@@ -1,0 +1,59 @@
+{
+  "generated_at": "2026-12-15T10:18:18",
+  "window": {
+    "start": "2026-12-15T10:40:00",
+    "end": "2026-12-15T14:10:00"
+  },
+  "seed": 2365469842,
+  "min_gap_minutes": 10,
+  "noise_probability": 0.6,
+  "steps": [
+    {
+      "step": "1",
+      "what": "Phishing campaign (link to finance-user, EICAR to colleague-a) + the click",
+      "when": "2026-12-15T11:06:43"
+    },
+    {
+      "step": "2",
+      "what": "Unusual sign-in from the VPN exit + MFA approved via the fake IT call",
+      "when": "2026-12-15T11:22:58"
+    },
+    {
+      "step": "3",
+      "what": "Persistence: add the mailbox to eM Client (OAuth consent grant)",
+      "when": "2026-12-15T11:45:54"
+    },
+    {
+      "step": "4",
+      "what": "Two inbox rules: forward to attacker-mbx, hide supplier replies",
+      "when": "2026-12-15T11:57:51"
+    },
+    {
+      "step": "5",
+      "what": "Bank-details change request to supplier-mbx + internal phishing to colleague-b",
+      "when": "2026-12-15T12:25:18"
+    }
+  ],
+  "noise": [
+    {
+      "id": "N4",
+      "what": "Supplier sends normal invoice emails (before the attack)",
+      "when": "2026-12-15T10:47:59"
+    },
+    {
+      "id": "N3",
+      "what": "Colleague consents to a low-permission app (User.Read only)",
+      "when": "2026-12-15T12:48:31"
+    },
+    {
+      "id": "N5",
+      "what": "A user reports a clean email",
+      "when": "2026-12-15T12:52:36"
+    },
+    {
+      "id": "N2",
+      "what": "Colleague creates a normal inbox rule (newsletters to a folder)",
+      "when": "2026-12-15T13:56:23"
+    }
+  ]
+}
