@@ -1,6 +1,42 @@
 # STATUS
 
-Written by the mainline session only. Overwritten, not appended. Last update: 2026-12-14.
+Written by the mainline session only. Overwritten, not appended. Last update: 2026-12-15.
+
+【决定 2026-12-15】
+The M365 BEC lab is terminated (owner, 2026-12-15). Forks 2–4 are cancelled. Phase 2
+stopped at step 1: Outlook.com temporarily blocked the attacker mailbox for unusual
+activity, so the step 1 mail was never sent (it stays in drafts; Verify was not clicked).
+Fork 2 closed 2026-12-15; nothing was bypassed. Its note is
+handover/red-only/2-attack-closeout.md in the owner's Cert folder (run log beside it).
+Protections hit:
+- Step 1: Outlook.com temporarily blocked the attacker mailbox for unusual activity (new
+  account sending a link over a VPN). The EICAR lure was never sent.
+- N4: an ordinary supplier invoice landed in finance-user's Junk Email (default filtering).
+- Prep, 2026-12-14: GitHub refused an account for the attacker mailbox ("email domain
+  could not be verified"); the link page moved to Netlify.
+- Never reached: the click, MDO URL and attachment checks, EICAR on the endpoint, MFA,
+  consent, inbox rules, step 5.
+Artifacts (nothing deleted yet): in the tenant only the N4 mail in finance-user's Junk
+(no red sign-in, rule, consent or account). Outside: attacker mailbox (blocked, one
+draft), supplier mailbox (N4 in Sent Items), Netlify account and the link-page site
+(still public), two Proton accounts, the VM (snapshot pre-phase2, Edge profiles, eM
+Client with no account, Proton connected, maybe an EICAR folder exclusion).
+
+Replacement (revised by the owner the same day): no mini lab. The existing material
+becomes a deep-dive briefing on AiTM → BEC (Identity and access track):
+- Technical point: why MFA does not stop AiTM, and what happens after a session is stolen.
+- Case: Microsoft's 2022 public write-up of the AiTM phishing → BEC campaign.
+- Core content: the owner's own attack attempt: difficulties, which default protection
+  blocked which step, and the forensic findings from phase 1 and the run.
+Order: collect material, confirm evidence is exported, clean up everything the lab made
+(tenant and local, full list confirmed by the owner before anything is deleted), then
+write the briefing, then the site.
+
+Site impact (spec in site-structure-decisions.md). Not changed yet:
+- Remove the BEC project from Architecture; it does not go into Write-ups either.
+- Remove "to be validated in the M365 BEC lab" from the KQL tools row.
+
+The sections below are the plan as it stood before the decision. Kept for the record.
 
 【目标】
 A Microsoft 365 E5 trial tenant where the owner simulates one account compromise and BEC
@@ -89,29 +125,31 @@ targets."
 - A "sealed" schedule that keeps the timing and noise unknown to the owner (he runs
   every step, so it cannot hold).
 - Time-of-day sign-in limits (Conditional Access has no time condition).
+- The full five-step BEC run with red vs blue forks (terminated 2026-12-15; replaced by
+  the AiTM → BEC deep-dive).
 - `[placeholder]` markers in plan files: plan choices are written as decisions, unknown
   results are left out.
 
 【下一步】
-1. Phase 2 run day: 2026-12-15 (owner). Red prep done 2026-12-14: attacker mailbox,
-   link page (on Netlify, no sign-in form), Proton free with kill switch and eM Client
-   in the VM, snapshot taken. Owner still picks the N1 phone VPN app.
-2. White cell plan for the day (not shared with red):
-   - Steps 1–5 in the morning window from the randomiser.
-   - 45–60 min after step 5, colleague-b reports the internal phishing mail with the
-     built-in Report button in Outlook on the web, from the Mac browser.
-   - Then the owner starts a fresh 3-def session from handover/blue-team.md, with only
-     the report as its trigger. Blue sets its own pace.
-   - The white cell ends containment once the grant revoke shows a failed refresh in
-     eM Client; red then stops eM Client and the VM.
-3. Phase 1 findings still to go into README Design notes and todo ticks (1-infra note).
-4. Before the trial ends: check in the admin center that recurring billing is still off.
-5. attack/ stays on claude/phase2-attack-d58fa2 (local only) until the walkthrough is
-   written.
+Clean-up runbook: archive/cleanup-runbook.md in the owner's M365-IR folder (outside the repo).
+Done 2026-12-15: evidence saved (screenshots E1–E3, Purview audit CSV 11-30..12-14, Entra
+sign-in CSVs 11-30..12-15, session notes and attack/ files archived); Netlify site and
+account deleted; VM deleted; supplier mailbox closed; eM Client removed from the Mac;
+all worktrees and lab branches deleted (local and remote); tenant users deleted; E5
+trial subscription cancelled and deleted (about 12:32 local).
+Kept on purpose: attacker mailbox (blocked; left to expire, not signed in again);
+Proton app and account on the phone.
+1. From about 2026-12-18 12:32 local (72 h): delete the tenant in Entra (Manage tenants).
+2. Then: Authenticator entries, break-glass passkey on the hardware key, password manager
+   entries. Confirm the card is removed and nothing was billed.
+3. Write the AiTM → BEC deep-dive from the archive and this repo.
+4. Site changes from site-structure-decisions.md.
+5. After the briefing: decide on this repo (public) and the M365-IR folder; archive the
+   remaining Claude sessions.
 
 【已部署资源清单】
-- Microsoft 365 E5 trial tenant, started 2026-11-29 (about one month, 25 licences).
-  A card was given at sign-up; recurring billing turned off by the owner.
+- Microsoft 365 E5 trial tenant, started 2026-11-29. Users deleted and the subscription
+  cancelled and deleted 2026-12-15; tenant deletion due from 2026-12-18.
 - Accounts: lab-admin (Global Admin; E5 licence with Exchange off planned before PIM), break-glass (unlicensed, Global
   Admin, passkey), finance-user, colleague-a, colleague-b (E5 licence each).
 - No Azure subscription. Outside: lab mailboxes, link page and VPN per docs/lab-users.md.

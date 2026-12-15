@@ -14,6 +14,20 @@ opens the run sheet, the randomiser output or 2-attack's chat until the walkthro
 written; 2-attack never opens blue's brief or `investigation/`. This file and STATUS.md
 are white cell files.
 
+**Terminated 2026-12-15 (owner).** The BEC lab stops here; forks 2–4 are cancelled and
+the unticked items below will not be done. See STATUS.md 【决定 2026-12-15】.
+
+## Wind-down
+- [x] Fork 2 note received (handover/red-only/2-attack-closeout.md, 2026-12-15)
+- [x] Owner: Netlify link-page site and account deleted
+- [x] Owner: VM deleted (Proton, EICAR exclusion and snapshot gone with it)
+- [ ] Owner: decide on attacker and supplier mailboxes, Proton accounts, Netlify account, VM, N4 mail in Junk, attack branch
+- [ ] Site changes from site-structure-decisions.md (after the briefing)
+- [x] Evidence exported before clean-up (owner; in the M365-IR archive folder)
+- [ ] Tenant and local clean-up from the confirmed list (all done except tenant delete from 12-18, Authenticator, passkey, password manager)
+- [ ] AiTM → BEC deep-dive written from existing material (no mini lab)
+- [ ] Trial ended or cancelled; nothing billed
+
 ## Mainline – before any fork
 - [x] Confirm the S0 items with the owner (boundary, cost cap, threat model, framework, interview story)
 - [x] Architecture diagram (tenant, users, external mailboxes, VPN, Defender / Entra / Purview)
@@ -38,7 +52,7 @@ are white cell files.
 - [ ] Test traffic sent; table and field names confirmed, KQL drafts corrected (hand to 3-def)
 - [ ] Any default that differs from the plan noted in Design notes
 
-## Phase 2 – Run the attack (2-attack, owner runs)
+## Phase 2 – Run the attack (2-attack, owner runs) – stopped 2026-12-15 at step 1
 - [ ] Randomiser run; output and attacker run log kept apart from the investigation
 - [ ] Steps 1–5 and the chosen noise run on schedule
 - [ ] Colleagues report what they received
